@@ -656,7 +656,8 @@ static void draw(uint32_t *fb, FT_Face f, const std::vector<Game> &games, const 
     const bool dir = counts[sel] >= 0, open = running.count(games[sel].id);
     if (!status.empty()) text(fb, f, 24, COLUMN, BASE_TITLE - 78 + off, fit(f, 24, status, 1100), WHITE, a(220));
     text(fb, light(f), 60, COLUMN - 3, BASE_TITLE + off, fit(light(f), 60, games[sel].name, 1000), WHITE, a(255));
-    const std::string sub = dir ? std::string(tr("Folder. Items: ", "Папка. Элементов: ")) + std::to_string(counts[sel]) : card1;
+    // a folder has no card1 of its own; the Library tile is a tile like a folder, and says what it holds in card1
+    const std::string sub = dir && card1.empty() ? std::string(tr("Folder. Items: ", "Папка. Элементов: ")) + std::to_string(counts[sel]) : card1;
     int x = COLUMN;
     if (open) x = text(fb, medium(f), 26, x, BASE_LINE + off, tr("Running now", "Запущено"), WHITE, a(255)) + 28;
     text(fb, f, 26, x, BASE_LINE + off, sub, WHITE, a(185));

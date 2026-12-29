@@ -16,6 +16,7 @@
 #include "patches.h"
 #include "hen.h"
 #include "autorun.h"
+#include "library.h"
 #include "clock.h"
 #include "update.h"
 
@@ -191,8 +192,10 @@ int main() {
         turn = 0, turnTime = seconds, dirty = 2;
     };
     auto placeOf = [&](const std::string &id) { return places.count(id) ? places[id] : found_at[id]; };
+    static Library lib; // the PS5-style library page, opened from the Library tile at the end of the home row
     // rebuild the row of tiles, keeping "keep" selected when it is still there
     auto rebuild = [&](const std::string &keep) {
+        lib.changed();
         for (auto *p : folderIcons) ui::forget(p), free(p);
         folderIcons.clear(), games.clear(), counts.clear();
         std::set<std::string> installed;
@@ -210,6 +213,8 @@ int main() {
                                     : placeOf(g.id) == tab && folderOf(folders, g.id) < 0;
             if (show) games.push_back(g), counts.push_back(-1);
         }
+        if (opened < 0) // the library is always last, on every tab; counts >= 0 keeps it from being played
+            games.push_back({LIB_ID, tr("Library", "Библиотека"), "", libraryIcon()}), counts.push_back((int)all.size());
         sel = 0;
         for (int i = 0; i < (int)games.size(); i++)
             if (games[i].id == keep) sel = i;
@@ -286,7 +291,8 @@ int main() {
             ui::focus.held = armed;
             // holding left/right keeps scrolling until the end of the row
             static uint64_t repeat = 0;
-            unsigned arrows = picking || patching || page ? ORBIS_PAD_BUTTON_UP | ORBIS_PAD_BUTTON_DOWN : ORBIS_PAD_BUTTON_LEFT | ORBIS_PAD_BUTTON_RIGHT;
+            unsigned arrows = page == 5 ? ORBIS_PAD_BUTTON_UP | ORBIS_PAD_BUTTON_DOWN | ORBIS_PAD_BUTTON_LEFT | ORBIS_PAD_BUTTON_RIGHT
+                            : picking || patching || page ? ORBIS_PAD_BUTTON_UP | ORBIS_PAD_BUTTON_DOWN : ORBIS_PAD_BUTTON_LEFT | ORBIS_PAD_BUTTON_RIGHT;
             unsigned held = d.buttons & arrows;
             if (down & held) repeat = sceKernelGetProcessTime() + 350000;
             else if (held && sceKernelGetProcessTime() >= repeat) down |= held, repeat = sceKernelGetProcessTime() + 100000;
@@ -335,6 +341,23 @@ int main() {
                     dirty = 2;
                 }
                 if (down & ORBIS_PAD_BUTTON_CIRCLE) patching = false, dirty = 2;
+                down = 0;
+            }
+            if (page == 5 && item < 0) { // the library: sections, grid and sort; it has no menu of its own yet
+                bool close = false;
+                std::string id = down ? lib.input(down, all, apps, close) : "";
+                if (close) page = 0;
+                if (!id.empty()) { // one game at a time, as on the home screen
+                    std::string other_game;
+                    if (!apps.count(id))
+                        for (auto &g : all)
+                            if (g.id != id && !apps.count(g.id) && running.count(g.id)) other_game = g.name;
+                    if (!other_game.empty())
+                        status = tr("First close ", "Сначала закройте ") + other_game +
+                                 tr(" (Options > Close app)", " (Options > Закрыть приложение)");
+                    else page = 0, leaving = id, m.away = m.bare = m.dark = 0, leftAt = 0; // it starts when the interface has gone
+                }
+                if (down) dirty = 2;
                 down = 0;
             }
             if (page == 3) { // every game with trophies
@@ -591,7 +614,7 @@ int main() {
             else if ((down & ORBIS_PAD_BUTTON_OPTIONS) || (cross && focus == 1 && !games.empty())) {
                 rows.clear(), item = 0, menuNumber++, dirty = 2, powerMenu = false;
                 menuAtDots = cross && focus == 1;
-                target = games.empty() ? "" : games[sel].id;
+                target = games.empty() || games[sel].id == LIB_ID ? "" : games[sel].id;
                 auto add = [&](const char *label, Act a) { rows.push_back({label, a}); };
                 if (!target.empty() && !isFolder(target) && !apps.count(target))
                     add("\xe2\x98\x85 GoldHEN Patch Menu \xe2\x98\x85", PATCHES); // games only
@@ -614,6 +637,8 @@ int main() {
                     if (!target.empty() && target != DCORD_ID) add(tr("Delete", "Удалить"), DELETE);
                 }
                 add(tr("Cancel", "Отмена"), CANCEL);
+            } else if (cross && (focus == 0 || focus == 8) && !games.empty() && games[sel].id == LIB_ID) {
+                lib.open(tab), page = 5, status = "", dirty = 2;
             } else if (cross && (focus == 0 || focus == 8) && !games.empty() && counts[sel] >= 0) { // open a folder
                 opened = atoi(games[sel].id.c_str() + 2), focus = 0, status = "", m.row = 0;
                 rebuild("");
@@ -842,9 +867,11 @@ int main() {
         int percent = -1;
         if (!games.empty() && cache.count(games[sel].id)) cardText(cache[games[sel].id], card1, card2, percent);
         if (!games.empty() && games[sel].id == DCORD_ID) card1 = dcordLine;
+        if (!games.empty() && games[sel].id == LIB_ID) card1 = tr("Games and apps", "Игры и приложения");
         if (picking)
             drawPicker(fb, face, base, folders[pickFolder].name, all, placeOf, folders, pickFolder, chosen, pickRow, pickTop);
         else if (patching) drawPatches(fb, face, base, patchGame, patchVersion, patches, patchRow, patchError);
+        else if (page == 5) lib.draw(fb, face, base, all, apps, running, status);
         else if (page == 3) drawLibrary(fb, face, base, totals, all, libRow, libTop);
         else if (page == 4) drawDetails(fb, face, base, libGame, libDetails, scroll, 2);
         else if (page) drawDetails(fb, face, base, games[sel], details, scroll, page);
