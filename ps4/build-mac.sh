@@ -66,7 +66,7 @@ sfo APP_VER Utf8 8 "$VER"; sfo VERSION Utf8 8 "$VER"; sfo CATEGORY Utf8 4 gde; s
 sfo TITLE_ID Utf8 12 "$TID"; sfo TITLE Utf8 128 "BetterOrbita${DCORD:+ + Dcord}"; sfo TITLE_08 Utf8 128 "BetterOrbita${DCORD:+ + Dcord}"
 "$BIN/create-gp4" -out ../pkg.gp4 --content-id="$CID" --files "$(find eboot.bin sce_sys sce_module assets daemon payload Media $([ -d dcord ] && echo dcord) -type f | tr '\n' ' ')"
 mv ../pkg.gp4 .
-sed -i '' 's,<rootdir>,<rootdir><dir targ_name="daemon" /><dir targ_name="Media" />,;s,<dir targ_name="assets">,&<dir targ_name="buttons" /><dir targ_name="trophies" /><dir targ_name="sounds" />,' pkg.gp4
+sed -i '' 's,<rootdir>,<rootdir><dir targ_name="daemon" /><dir targ_name="payload" /><dir targ_name="Media" />,;s,<dir targ_name="assets">,&<dir targ_name="buttons" /><dir targ_name="trophies" /><dir targ_name="sounds" />,' pkg.gp4
 if [ -d dcord ]; then # create-gp4 knows only its own folders
   python3 - <<'PY'
 import os, re
