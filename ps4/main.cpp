@@ -15,6 +15,7 @@
 #include "folders.h"
 #include "patches.h"
 #include "hen.h"
+#include "autorun.h"
 #include "clock.h"
 #include "update.h"
 
@@ -27,7 +28,7 @@ static void die(const char *msg) {
 
 // menu actions
 enum Act { CANCEL, CLOSE_APP, INFO, RENAME, DELETE, DELETE_YES, NEW_FOLDER, PICK, RENAME_FOLDER, DELETE_FOLDER, DELETE_FOLDER_YES,
-           TAKE_OUT, PATCHES, REDIRECT, PS4_SETTINGS, REST, OFF, RESTART, SOUND, MUSIC, PS4_HOME, MOVE_TAB, TO_TAB, TO_FOUND = TO_TAB + TABS, LOOK, LOOK_AT };
+           TAKE_OUT, PATCHES, REDIRECT, PS4_SETTINGS, REST, OFF, RESTART, SOUND, MUSIC, PS4_HOME, MOVE_TAB, TO_TAB, TO_FOUND = TO_TAB + TABS, AUTOSTART, LOOK, LOOK_AT };
 // Titles that may be removed by writing them to this file (over FTP), a line each: the ones a new version of which was
 // just copied. Nothing else can be, so the file is no way to lose a game.
 #define REMOVE "/data/orbita/remove"
@@ -142,6 +143,20 @@ int main() {
     int pickFolder = -1, pickRow = 0, pickTop = 0;
     if (root) ensurePin(); // on by default; the daemon does not survive a reboot
     redirect = root && access(FLAG, F_OK) == 0;
+    bool autostart = root && access(AUTOSTART_OFF, F_OK) != 0; // open BetterOrbita when the HEN has loaded
+    auto setUpAutostart = [&] {
+        bool fresh = false;
+        if (!installAutostart(fresh))
+            notify(tr("Autostart could not be set up", "Не удалось настроить автозапуск"));
+        else if (fresh)
+            notify(tr("Autostart added. Keep AutoRun switched on in the HEN settings",
+                      "Автозапуск добавлен. Включите AutoRun в настройках HEN"));
+    };
+    if (root) { // the payload needs these before it can open anything
+        char place[240];
+        if (!saveLncPlace(place, sizeof(place))) unlink(LNC_FILE);
+    }
+    if (root) setUpAutostart(); // the HEN runs the payload after the next boot
     time_t clockSeen = ::time(0), pinAt = 0; // to notice rest mode
     // Whole screens change places, they are not copied: 8 MB in the middle of a move would cost a picture.
     static uint32_t screens[5][ui::W * ui::H];
@@ -377,6 +392,15 @@ int main() {
                         rows[2].first = music::wanted ? tr("Music: On", "Музыка: вкл") : tr("Music: Off", "Музыка: выкл");
                         item = chosenRow;
                     }
+                    else if (pick == AUTOSTART) {
+                        autostart = !autostart;
+                        if (autostart) unlink(AUTOSTART_OFF), setUpAutostart();
+                        else writeText(AUTOSTART_OFF, "off\n");
+                        autostart = access(AUTOSTART_OFF, F_OK) != 0;
+                        rows[3].first = autostart ? tr("Open after boot: On", "Открывать после загрузки: вкл")
+                                                  : tr("Open after boot: Off", "Открывать после загрузки: выкл");
+                        item = chosenRow;
+                    }
                     else if (pick == LOOK || pick >= LOOK_AT) { // X goes on to the next value, at once, behind the menu
                         const int k = pick - LOOK_AT;
                         if (pick == LOOK) {
@@ -549,6 +573,8 @@ int main() {
                           : tr("Pin main menu: Off", "Зафиксировать главное меню: выкл"), REDIRECT},
                         {sfx::enabled ? tr("Sounds: On", "Звуки: вкл") : tr("Sounds: Off", "Звуки: выкл"), SOUND},
                         {music::wanted ? tr("Music: On", "Музыка: вкл") : tr("Music: Off", "Музыка: выкл"), MUSIC},
+                        {autostart ? tr("Open after boot: On", "Открывать после загрузки: вкл")
+                                   : tr("Open after boot: Off", "Открывать после загрузки: выкл"), AUTOSTART},
                         {tr("Customize", "Оформление"), LOOK},
                         {tr("PS4 settings", "Настройки PS4"), PS4_SETTINGS},
                         {std::string("BetterOrbita ") + APP_VERSION + (updateInfo.empty() ? "" : ": " + updateInfo), CANCEL},

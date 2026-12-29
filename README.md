@@ -24,6 +24,7 @@ The games in the pictures do not exist: their covers are drawn by [a small progr
 1. Download a package from [Releases](../../releases): **BetterOrbita** alone, or **BetterOrbita+Dcord** with the add-on. Install one of them, not both.
 2. Copy it to `/data/pkg` or a USB drive, and install it from GoldHEN's Package Installer. It takes the place of Orbita if you have that: they are the same app (IFPS00001).
 3. Open it with GoldHEN running. From then on the PS button opens it. **Power → Go to the PS4 home menu** gives the button back until you open it again.
+4. For **Open after boot** to work, switch on AutoRun in GoldHEN's settings.
 
 ## What it adds to Orbita
 
@@ -65,11 +66,11 @@ Read [its warnings](https://github.com/Bib5/dcord-ps4#readme) first: unofficial 
 
 ## What the original has and this does not
 
-This started from Orbita's code of 24 December 2026, before its version 2.20: its favourites, themes and start with the console are not here. If you want those, use [the original](https://github.com/kiabi-design/Ps5-ui-/releases). The version numbers of the two have nothing to do with each other.
+This started from Orbita's code of 24 December 2026, before its version 2.20: its favourites and themes are not here. Open after boot was ported from Orbita's autostart (see Credits). If you want the rest, use [the original](https://github.com/kiabi-design/Ps5-ui-/releases). The version numbers of the two have nothing to do with each other.
 
 ## Credits
 
-- **[kiabi-design](https://github.com/kiabi-design)** made [Orbita](https://github.com/kiabi-design/Ps5-ui-): the launcher itself, its design, folders, trophies, patch menu, the PS button's service, and the picture on the icon. All of BetterOrbita stands on that work.
+- **[kiabi-design](https://github.com/kiabi-design)** made [Orbita](https://github.com/kiabi-design/Ps5-ui-): the launcher itself, its design, folders, trophies, patch menu, the PS button's service, the open-after-boot payload (`ps4/autostart.c`, `ps4/autorun.h`, `ps4/hen_ini.h`, GPL-3.0), and the picture on the icon. All of BetterOrbita stands on that work.
 - **[abhi245y](https://github.com/abhi245y)** made [dcord](https://github.com/abhi245y/dcord), the PS5 client that Dcord PS4 is a port of.
 - [Itemzflow](https://github.com/LightningMods/Itemzflow) by LightningMods: `jb.prx`, which came with Orbita.
 - [OpenOrbis](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain), [GoldHEN](https://github.com/GoldHEN/GoldHEN), [stb](https://github.com/nothings/stb) and [SQLite](https://www.sqlite.org/).

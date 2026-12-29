@@ -12,7 +12,7 @@ DCORD="${DCORD:+$(cd "$DCORD" && pwd)}"; OUT=BetterOrbita${DCORD:++Dcord}
 B=ps4/build${DCORD:+-dcord}; BIN="$T/bin/macos"; S="$T/samples/hello_world"
 TID=IFPS00001; CID=IV0000-${TID}_00-ITEMZFLOWPS50000
 APP_VERSION="${APP_VERSION:-2.50}"; VER=$(printf '%02d.%02d' "${APP_VERSION%.*}" "$((10#${APP_VERSION#*.}))")
-rm -rf "$B"; mkdir -p "$B"/obj "$B"/pkg/{sce_sys/about,sce_module,assets/fonts,assets/buttons,assets/trophies,assets/sounds,daemon,Media}
+rm -rf "$B"; mkdir -p "$B"/obj "$B"/pkg/{sce_sys/about,sce_module,assets/fonts,assets/buttons,assets/trophies,assets/sounds,daemon,payload,Media}
 # No update check: the original project's next release would otherwise be offered over this one.
 printf '#define APP_VERSION "%s"\n#define UPDATE_REPO ""\n' "$APP_VERSION" > "$B/obj/version.h"
 sed '/^class Scene2D/,/{/ s/{/{ public:/' "$T/samples/_common/graphics.h" > "$B/obj/graphics.h"
@@ -39,6 +39,9 @@ if [ -n "$DCORD" ]; then
     -lSceHttp -lSceSsl -lSceNet -lSceAudioOut -lSceAudioIn
 else link "$B/obj/app.elf" --wrap=realloc "$B/obj/main.o" "$B/obj/graphics.o" "$B/obj/sqlite3.o" -lSceHttp -lSceSsl -lSceNet -lSceAudioOut; fi
 link "$B/obj/daemon.elf" "$B/obj/daemon.o"
+# AutoRun payload: the same plain ELF that ps4/build.sh makes (from Orbita, GPL-3.0)
+"$L/clang" --no-default-config --target=x86_64-pc-freebsd12-elf -ffreestanding -fno-builtin -fno-stack-protector -fPIE -O2 -w -isystem "$T/include" -c ps4/autostart.c -o "$B/obj/autostart.o"
+"$LD" -m elf_x86_64 -pie -e _start --script "$T/link.x" "$B/obj/autostart.o" -o "$B/pkg/payload/autostart.bin"
 # ps4/once.h says why. (dcord.o brings its own.)
 if grep -qa "detected recursive initialization" "$B/obj/app.elf"; then echo "OpenOrbis' __cxa_guard_acquire is in it: ps4/once.h is not used"; exit 1; fi
 if "$L/llvm-objdump" -d --no-show-raw-insn "$B/obj/app.elf" | grep -E "(call|jmp).*<realloc>" > /dev/null; then echo "OpenOrbis' realloc is in it: ps4/once.h is not used"; exit 1; fi
@@ -61,7 +64,7 @@ sfo() { "$BIN/PkgTool.Core" sfo_setentry sce_sys/param.sfo "$1" --type "$2" --ma
 sfo APP_TYPE Integer 4 0; sfo ATTRIBUTE Integer 4 18; sfo DOWNLOAD_DATA_SIZE Integer 4 0; sfo SYSTEM_VER Integer 4 0
 sfo APP_VER Utf8 8 "$VER"; sfo VERSION Utf8 8 "$VER"; sfo CATEGORY Utf8 4 gde; sfo CONTENT_ID Utf8 48 "$CID"
 sfo TITLE_ID Utf8 12 "$TID"; sfo TITLE Utf8 128 "BetterOrbita${DCORD:+ + Dcord}"; sfo TITLE_08 Utf8 128 "BetterOrbita${DCORD:+ + Dcord}"
-"$BIN/create-gp4" -out ../pkg.gp4 --content-id="$CID" --files "$(find eboot.bin sce_sys sce_module assets daemon Media $([ -d dcord ] && echo dcord) -type f | tr '\n' ' ')"
+"$BIN/create-gp4" -out ../pkg.gp4 --content-id="$CID" --files "$(find eboot.bin sce_sys sce_module assets daemon payload Media $([ -d dcord ] && echo dcord) -type f | tr '\n' ' ')"
 mv ../pkg.gp4 .
 sed -i '' 's,<rootdir>,<rootdir><dir targ_name="daemon" /><dir targ_name="Media" />,;s,<dir targ_name="assets">,&<dir targ_name="buttons" /><dir targ_name="trophies" /><dir targ_name="sounds" />,' pkg.gp4
 if [ -d dcord ]; then # create-gp4 knows only its own folders
