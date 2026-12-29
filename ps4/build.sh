@@ -52,8 +52,8 @@ sfo APP_TYPE Integer 4 0;            sfo ATTRIBUTE Integer 4 18
 sfo DOWNLOAD_DATA_SIZE Integer 4 0;  sfo SYSTEM_VER Integer 4 0
 sfo APP_VER Utf8 8 $VER;             sfo VERSION Utf8 8 $VER
 sfo CATEGORY Utf8 4 gde;              sfo CONTENT_ID Utf8 48 $CID
-sfo TITLE_ID Utf8 12 $TID;           sfo TITLE Utf8 128 "Orbita"
-sfo TITLE_08 Utf8 128 "Орбита"
+sfo TITLE_ID Utf8 12 $TID;           sfo TITLE Utf8 128 "BetterOrbita2.0"
+sfo TITLE_08 Utf8 128 "BetterOrbita2.0"
 "$BIN/create-gp4" -out pkg.gp4 --content-id=$CID --files "eboot.bin sce_sys/about/right.sprx sce_sys/param.sfo sce_sys/icon0.png sce_sys/icon0_08.png sce_module/libc.prx sce_module/libSceFios2.prx assets/fonts/default.ttf daemon/daemon.self payload/autostart.bin Media/jb.prx $(ls assets/buttons/*.png assets/trophies/*.png assets/sounds/*.pcm | tr '\n' ' ')"
 sed -i 's,<rootdir>,<rootdir><dir targ_name="daemon" /><dir targ_name="payload" /><dir targ_name="Media" />,;s,<dir targ_name="assets">,&<dir targ_name="buttons" /><dir targ_name="trophies" /><dir targ_name="sounds" />,' pkg.gp4
 "$BIN/PkgTool.Core" pkg_build pkg.gp4 .
