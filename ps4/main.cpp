@@ -202,7 +202,11 @@ int main() {
         folderIcons.clear(), games.clear(), counts.clear();
         std::set<std::string> installed;
         for (auto &g : all) installed.insert(g.id);
-        if (opened < 0) // folders come first, on every tab
+        if (opened < 0) // the pinned titles come first, on every tab: Explorar, then the Homebrew Store
+            for (auto &id : pinnedIds())
+                for (auto &g : all)
+                    if (g.id == id) games.push_back(g), counts.push_back(-1);
+        if (opened < 0) // folders come next, on every tab
             for (int i = 0; i < (int)folders.size(); i++) {
                 int n = 0;
                 for (auto &id : folders[i].ids) n += installed.count(id);
@@ -211,12 +215,13 @@ int main() {
                 counts.push_back(n);
             }
         for (auto &g : all) {
+            if (opened < 0 && pinnedApp(g.id)) continue; // already at the start of the row
             bool show = opened >= 0 ? folders[opened].ids.count(g.id) != 0
                                     : placeOf(g.id) == tab && folderOf(folders, g.id) < 0;
             if (show) games.push_back(g), counts.push_back(-1);
         }
         if (opened < 0) // the library is always last, on every tab; counts >= 0 keeps it from being played
-            games.push_back({LIB_ID, tr("Library", "Библиотека"), "", libraryIcon()}), counts.push_back((int)all.size());
+            games.push_back({LIB_ID, tr("Game Library", "Game Library"), "", libraryIcon()}), counts.push_back((int)all.size());
         sel = 0;
         for (int i = 0; i < (int)games.size(); i++)
             if (games[i].id == keep) sel = i;
@@ -617,7 +622,8 @@ int main() {
             }
             if (cross && focus == 4 && !strcmp(hen, "nexHEN")) // page name from nexHEN's source
                 openSettings(user, "pssettings:play?mode=settings&function=nexhen_toolbox");
-            else if (cross && focus == 4) openSettings(user); // GoldHEN is the first item there
+            else if (cross && focus == 4) // GoldHEN's own page, as in Orbita's source
+                openSettings(user, "pssettings:play?mode=settings&function=goldhen_menu");
             else if (cross && focus == 5) // this app's own settings
                 rows = {{redirect ? tr("Pin main menu: On", "Зафиксировать главное меню: вкл")
                           : tr("Pin main menu: Off", "Зафиксировать главное меню: выкл"), REDIRECT},
@@ -885,8 +891,10 @@ int main() {
             for (auto &row : rows) labels.push_back(row.first);
         int below = ui::PLAY + ui::PLAY_H - (24 + 64 * (int)rows.size()); // beside "..." or beside the tile (Options)
         if (below < 20) below = 20;
-        const bool inLib = page == 5; // a menu from the library stands beside the title in focus, as in Orbita
-        const int menuX = powerMenu ? 1300 : inLib ? 720 + lib.cell % 6 * 220 : menuAtDots ? 620 : ui::NEXT,
+        const bool inLib = page == 5; // a menu from the library stands beside the cover in focus, as in Orbita
+        const int libCol = LIB_X + lib.cell % LIB_COLS * LIB_PITCH; // the left edge of that cover
+        const int menuX = powerMenu ? 1300 : inLib ? (lib.cell % LIB_COLS < 3 ? libCol + LIB_COVER + 24 : libCol - 464)
+                                                   : menuAtDots ? 620 : ui::NEXT,
                   menuY = powerMenu ? 140 : inLib ? 180 : menuAtDots ? below : ui::ROW;
         if (!dirty && again && item >= 0) ui::panel(0, face, labels, item, menuX, menuY, menuNumber), ui::focus.take();
         again = false;

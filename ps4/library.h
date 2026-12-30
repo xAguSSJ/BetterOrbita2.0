@@ -1,4 +1,5 @@
-// PS5-style library: sections on the left, a grid of titles, a sort button. Ported from Orbita (GPL-3.0).
+// PS5-style Game Library: its title, the Games and Apps tabs, a count and a sort, and a grid of square covers.
+// Ported from Orbita (GPL-3.0).
 #pragma once
 #include <map>
 #include <set>
@@ -8,9 +9,17 @@
 #include "library_icon.h"
 #define LIB_ID "L:" // the last tile of the home row
 #define LIB_SORT "/user/data/ifps5_library.txt"
+// the grid, as the PS5 shows its covers: five across, square, two rows on the screen
+#define LIB_COLS 5
+#define LIB_ROWS 2
+#define LIB_COVER 296
+#define LIB_PITCH 320
+#define LIB_X 140
+#define LIB_Y 330
+static uint32_t *libraryIcon(); // the picture of the title, at the end of this file
 
 struct Library {
-    int section = 0, zone = 1, cell = 0, top = 0, row = 0; // zone: 0 menu, 1 grid, 2 sort button, 3 sort list, 4 launch question
+    int section = 1, zone = 1, cell = 0, top = 0, row = 0; // section: 1 Games, 2 Apps; zone: 0 tabs, 1 covers, 2 count and sort, 3 sort list, 4 launch question
     std::string ask, askName;                              // the title the question is about
     int sort[3] = {0, 0, 0};                               // per section: recent, A-Z, Z-A, size
     std::map<std::string, uint64_t> sizes;
@@ -48,7 +57,7 @@ struct Library {
         listed = section * 4 + how;
         list.clear(); // "all" is already newest first
         for (auto &g : all)
-            if (section == 0 || (apps.count(g.id) != 0) == (section == 2)) list.push_back(&g);
+            if ((apps.count(g.id) != 0) == (section == 2)) list.push_back(&g);
         if (!how) return list;
         // every key is made once, not once per comparison
         std::vector<std::pair<std::string, const ui::Game *>> named;
@@ -105,23 +114,24 @@ struct Library {
         const auto &list = items(all, apps);
         const int n = list.size();
         if (cell >= n) cell = n ? n - 1 : 0;
-        if (zone == 0) {
-            if (up && section > 0) section--, cell = top = 0;
-            if (dn && section < 2) section++, cell = top = 0;
-            if (right || ok) zone = 1;
-        } else if (zone == 2) {
+        if (zone == 0) { // the tabs: Games, Apps
+            if (left && section > 1) section--, cell = top = 0;
+            if (right && section < 2) section++, cell = top = 0;
+            if (dn) zone = 2;
+            if (ok) zone = 1;
+        } else if (zone == 2) { // the count and the sort button
             if (dn) zone = 1;
-            if (left) zone = 0;
+            if (up) zone = 0;
             if (ok) zone = 3, row = sort[section];
-        } else {
-            if (left) cell % 6 ? cell-- : zone = 0;
+        } else { // the covers
+            if (left && cell % LIB_COLS) cell--;
             if (right && cell + 1 < n) cell++;
-            if (up) cell >= 6 ? cell -= 6 : zone = 2;
-            if (dn && n && cell / 6 < (n - 1) / 6) cell = cell + 6 < n ? cell + 6 : n - 1;
+            if (up) cell >= LIB_COLS ? cell -= LIB_COLS : zone = 2;
+            if (dn && n && cell / LIB_COLS < (n - 1) / LIB_COLS) cell = cell + LIB_COLS < n ? cell + LIB_COLS : n - 1;
             if (ok && n) zone = 4, row = 0, ask = list[cell]->id, askName = list[cell]->name;
         }
-        if (cell / 6 < top) top = cell / 6;
-        if (cell / 6 > top + 2) top = cell / 6 - 2;
+        if (cell / LIB_COLS < top) top = cell / LIB_COLS;
+        if (cell / LIB_COLS > top + LIB_ROWS - 1) top = cell / LIB_COLS - (LIB_ROWS - 1);
         return "";
     }
     void draw(uint32_t *fb, FT_Face f, const uint32_t *base, const std::vector<ui::Game> &all, const std::set<std::string> &apps,
@@ -130,34 +140,41 @@ struct Library {
         memcpy(fb, base, W * H * 4);
         const auto &list = items(all, apps);
         if (cell >= (int)list.size()) cell = list.empty() ? 0 : list.size() - 1; // a title was deleted
-        if (top > cell / 6) top = cell / 6;
-        text(fb, f, 48, 96, 100, tr("Library", "Библиотека"), 0xffffff, 255);
-        text(fb, f, 26, 98, 150, status, 0xffffff, 220);
-        const char *names[3] = {tr("All", "Все"), tr("Games", "Игры"), tr("Apps", "Приложения")};
-        for (int i = 0; i < 3; i++) {
-            int y = 200 + i * 90;
-            if (i == section) rrect(fb, 96, y, 370, 76, 20, 0xffffff, zone == 0 ? 90 : 40);
-            text(fb, f, 34, 128, y + 50, names[i], 0xffffff, i == section ? 255 : 150);
+        if (top > cell / LIB_COLS) top = cell / LIB_COLS;
+        // the title of the page, then the two tabs
+        tile(fb, LIB_X, 56, 72, 14, libraryIcon(), 255);
+        text(fb, f, 52, LIB_X + 96, 112, tr("Game Library", "Game Library"), 0xffffff, 255);
+        const char *names[2] = {tr("Games", "Игры"), tr("Apps", "Приложения")};
+        int x = LIB_X;
+        for (int i = 0; i < 2; i++) {
+            const int w = width(f, 36, names[i]);
+            const bool on = i + 1 == section;
+            if (on) rrect(fb, x - 24, 160, w + 48, 60, 30, 0xffffff, zone == 0 ? 90 : 40); // the tab in use
+            text(fb, f, 36, x, 202, names[i], 0xffffff, on ? 255 : 150);
+            x += w + 96;
         }
-        std::string label = std::string(tr("Sort: ", "Сортировка: ")) + sortName(sort[section]);
-        int w = width(f, 28, label) + 100, x = 1820 - w;
-        rrect(fb, x, 80, w, 68, 34, 0xffffff, zone >= 2 ? 100 : 40);
-        icon(fb, f, 3, x + 14, 92);
-        text(fb, f, 28, x + 72, 124, label, 0xffffff, 255);
-        if (list.empty()) text(fb, f, 34, 520, 260, tr("Nothing here", "Здесь пусто"), 0xffffff, 220);
-        for (int i = top * 6; i < (int)list.size() && i < top * 6 + 18; i++) {
+        // the count at the left, the sort at the right
+        text(fb, f, 28, LIB_X, 280, std::string(tr("All: ", "Все: ")) + std::to_string(list.size()), 0xffffff, 200);
+        const std::string label = std::string(tr("Sort by: ", "Сортировка: ")) + sortName(sort[section]);
+        const int w = width(f, 28, label) + 100, sx = 1780 - w;
+        rrect(fb, sx, 236, w, 68, 34, 0xffffff, zone == 2 ? 100 : 40);
+        icon(fb, f, 3, sx + 14, 248);
+        text(fb, f, 28, sx + 72, 280, label, 0xffffff, 255);
+        text(fb, f, 26, LIB_X, 1046, status, 0xffffff, 220);
+        if (list.empty()) text(fb, f, 34, LIB_X, LIB_Y + 60, tr("Nothing here", "Здесь пусто"), 0xffffff, 220);
+        for (int i = top * LIB_COLS; i < (int)list.size() && i < (top + LIB_ROWS) * LIB_COLS; i++) {
             const Game &g = *list[i];
-            int cx = 520 + (i % 6) * 220, y = 200 + (i / 6 - top) * 260;
-            // square tiles with the small corner of the PS5 library; the focus outline has the same corner
-            if (i == cell && zone == 1) focus.aim(LIST + 5, i, cx, y, 200, 200, 8); // the focus outline of this page
-            tile(fb, cx, y, 200, 8, g.icon, 255);
-            if (running.count(g.id)) rrect(fb, cx + 170, y + 4, 24, 24, 12, 0x2ecc71, 255);
-            text(fb, f, 24, cx, y + 236, clip(g.name, 13), 0xffffff, i == cell && zone == 1 ? 255 : 170);
+            const int cx = LIB_X + (i % LIB_COLS) * LIB_PITCH, y = LIB_Y + (i / LIB_COLS - top) * LIB_PITCH;
+            // square covers with the small corner of the PS5 library; the focus outline has the same corner
+            if (i == cell && zone == 1) focus.aim(LIST + 5, i, cx, y, LIB_COVER, LIB_COVER, 8); // the focus outline of this page
+            tile(fb, cx, y, LIB_COVER, 8, g.icon, 255);
+            if (running.count(g.id)) rrect(fb, cx + LIB_COVER - 36, y + 12, 24, 24, 12, 0x2ecc71, 255);
         }
+        if (zone == 1 && !list.empty()) text(fb, f, 34, LIB_X, 1000, clip(list[cell]->name, 44), 0xffffff, 255);
         if (zone == 3) {
             std::vector<std::string> rows;
             for (int i = 0; i < 4; i++) rows.push_back(sortName(i));
-            panel(fb, f, rows, row, 1300, 165, 9); // a menu of its own on the focus's surfaces
+            panel(fb, f, rows, row, 1300, 322, 9); // a menu of its own on the focus's surfaces, under the sort
         }
         if (zone == 4) {
             rrect(fb, 0, 0, W, H, 0, 0x000000, 150);

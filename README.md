@@ -38,8 +38,8 @@ The games in the pictures do not exist: their covers are drawn by [a small progr
 **The screen**
 
 - Three tabs: Games, Media and Homebrew. L1 and R1 change them, and **Options → Move to another tab** moves an app.
-- The console's own apps (Remote Play, Media Gallery, the browser...) are listed from its home screen in `app.db`, on Media and in the Library. They open, but Options has no **Delete** for them.
-- **Library**, the last tile of the home row: every game and app in one grid, with the sections All, Games and Apps, and a sort (recent, A-Z, Z-A or size). Its tiles are square, and **Options** on a title opens a menu like the home screen's: patch menu, information, rename, another tab, delete.
+- Of the console's own apps, the launcher shows PS5 Remote Play, the Media Gallery and Explorar, taken from `app.db` by their names. Explorar and the Homebrew Store (`NPXS39041`) are pinned at the start of the home row, and Explorar is the one selected when the launcher starts. They open, but Options has no **Delete** for them.
+- **Game Library**, the last tile of the home row: its games and apps in two tabs, Games and Apps, with a count and a sort (recent, A-Z, Z-A or size). The covers are square and the same size as the PS5's, and **Options** on a title opens a menu like the home screen's: patch menu, information, rename, another tab, delete.
 - **Settings → Customize**: the background (game pictures, one colour, or your own picture from `/data/orbita/wallpaper.png` or `.jpg`), its colour and brightness, the outline, the order, and the tab it opens with.
 - Quiet music, made by the program itself. `/data/orbita/music.wav` replaces it, and **Settings → Music** turns it off.
 - The letters are the console's own font, read from the console. It is not in the package.

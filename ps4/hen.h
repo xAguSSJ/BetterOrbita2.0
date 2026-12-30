@@ -43,6 +43,7 @@ static uint32_t *henLogo(const std::string &hen) {
     int w, h, c;
     unsigned char *p = stbi_load(("/data/orbita/" + file).c_str(), &w, &h, &c, 4);
     if (!p && hen == "nexHEN") p = stbi_load_from_memory(NEXHEN_PNG, sizeof(NEXHEN_PNG), &w, &h, &c, 4);
+    if (!p && hen == "GoldHEN") p = stbi_load_from_memory(GOLDHEN_PNG, sizeof(GOLDHEN_PNG), &w, &h, &c, 4);
     if (!p) return 0;
     uint32_t *out = (uint32_t *)calloc(44 * 44, 4);
     int side = w > h ? w : h; // keep the proportions

@@ -1,14 +1,32 @@
-// The console's own apps (Remote Play, Media Gallery, the web browser...). They are the NPXS titles on its home screen,
+// The console's own apps (Remote Play, the gallery, Explorar...). They are the NPXS titles on its home screen,
 // listed in app.db: that file is only read, never changed. Each one's name and picture are in its own folder.
 #pragma once
 #include <algorithm>
+#include <cctype>
 #include <set>
+#include "console_icons.h"
 #include "details.h"
 #include "games.h"
 #define APP_DB "/system_data/priv/mms/app.db"
+#define HOMEBREW_STORE "NPXS39041" // pinned at the start of the home row, with Explorar
 
 // The console's own titles can be opened and renamed, but never uninstalled.
 static bool systemApp(const std::string &id) { return !id.compare(0, 4, "NPXS"); }
+
+static std::string exploreId; // the console's Explorar, once consoleGames has found it
+
+// The titles kept at the start of the home row on every tab: Explorar first, so it is the one selected at start
+static std::vector<std::string> pinnedIds() {
+    std::vector<std::string> ids;
+    if (!exploreId.empty()) ids.push_back(exploreId);
+    ids.push_back(HOMEBREW_STORE);
+    return ids;
+}
+static bool pinnedApp(const std::string &id) {
+    for (auto &p : pinnedIds())
+        if (p == id) return true;
+    return false;
+}
 
 // in-memory copy of app.db, the same way the trophy database is read
 static sqlite3 *openAppDb() {
@@ -47,7 +65,37 @@ static std::vector<std::pair<std::string, std::string>> consoleTitles(int user) 
     return out;
 }
 
-// Adds the console's own apps to the list, sorted by name with the rest. Their folder is on /system when it has one.
+// Which of the console's own titles the launcher shows. The ids differ between firmwares, so the names are used too,
+// in any language; the rest of the console's titles stay out of the launcher.
+enum { HIDDEN, REMOTE_PLAY, GALLERY, EXPLORE, HOMEBREW };
+static std::string lowerCase(std::string s) {
+    for (auto &c : s) c = (char)tolower((unsigned char)c);
+    return s;
+}
+static int shownKind(const std::string &id, const std::string &name) {
+    if (id == HOMEBREW_STORE) return HOMEBREW;
+    const std::string n = lowerCase(name);
+    auto has = [&](const char *word) { return n.find(word) != std::string::npos; };
+    if (has("remote")) return REMOTE_PLAY;
+    if (has("galer") || has("gallery") || has("foto") || has("photo")) return GALLERY;
+    if (has("explor")) return EXPLORE;
+    return HIDDEN;
+}
+
+// A picture kept in the program, in the size of the icons in memory (ui::ICON); NULL if it cannot be read
+static uint32_t *embeddedIcon(const unsigned char *png, size_t size) {
+    int w = 0, h = 0, c = 0;
+    unsigned char *s = stbi_load_from_memory(png, (int)size, &w, &h, &c, 3);
+    const int n = ui::ICON;
+    uint32_t *out = (uint32_t *)malloc((size_t)n * n * 4);
+    for (int i = 0; out && i < n * n; i++)
+        out[i] = s && w == n && h == n ? (uint32_t)(s[i * 3] << 16 | s[i * 3 + 1] << 8 | s[i * 3 + 2]) : 0x1c2c55;
+    stbi_image_free(s);
+    return out;
+}
+
+// Adds the console's own apps that the launcher shows (Remote Play, the gallery, Explorar and the Homebrew Store when
+// it is one of them), sorted by name with the rest. Their folder is on /system when it has one.
 static void consoleGames(int user, std::vector<ui::Game> &list) {
     std::set<std::string> have;
     for (auto &g : list) have.insert(g.id);
@@ -61,7 +109,14 @@ static void consoleGames(int user, std::vector<ui::Game> &list) {
         std::string name = g_language >= 0 ? sfoGet(meta + "/param.sfo", key) : "";
         if (name.empty()) name = sfoGet(meta + "/param.sfo", "TITLE");
         if (name.empty()) name = t.second.empty() ? id : t.second;
-        list.push_back({id, name, meta, image(meta + "/icon0.png", ui::ICON, ui::ICON)});
+        int kind = shownKind(id, name);
+        if (kind == HIDDEN) kind = shownKind(id, t.second);
+        if (kind == HIDDEN) continue;
+        uint32_t *icon = kind == REMOTE_PLAY ? embeddedIcon(REMOTE_PNG, sizeof(REMOTE_PNG))
+                       : kind == GALLERY     ? embeddedIcon(PHOTOS_PNG, sizeof(PHOTOS_PNG))
+                                             : image(meta + "/icon0.png", ui::ICON, ui::ICON);
+        if (kind == EXPLORE && exploreId.empty()) exploreId = id;
+        list.push_back({id, name, meta, icon});
         have.insert(id);
     }
     std::sort(list.begin(), list.end(), [](const ui::Game &a, const ui::Game &b) { return a.name < b.name; });
