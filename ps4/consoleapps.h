@@ -10,8 +10,6 @@
 #include "games.h"
 #define APP_DB "/system_data/priv/mms/app.db"
 #define HOMEBREW_STORE "NPXS39041" // an app of the home row like the others: found by its id
-#define GOLDHEN_ID "G:"            // the GoldHEN tile of the home row: it opens GoldHEN's own page, and is not played
-#define GOLDHEN_PAGE "pssettings:play?mode=settings&function=goldhen_menu" // page name from Orbita's source
 
 // The console's own titles can be opened and renamed, but never uninstalled.
 static bool systemApp(const std::string &id) { return !id.compare(0, 4, "NPXS"); }
@@ -98,12 +96,6 @@ static uint32_t *embeddedIcon(const unsigned char *png, size_t size) {
         out[i] = s && w == n && h == n ? (uint32_t)(s[i * 3] << 16 | s[i * 3 + 1] << 8 | s[i * 3 + 2]) : 0x1c2c55;
     stbi_image_free(s);
     return out;
-}
-
-// The picture of the GoldHEN tile, made once and kept for the whole run
-static uint32_t *goldhenTile() {
-    static uint32_t *tile = embeddedIcon(GOLDHEN_PNG_TILE, sizeof(GOLDHEN_PNG_TILE));
-    return tile;
 }
 
 // Adds the console's own apps that the launcher shows (Remote Play, the gallery, Explorar, the PlayStation Store, PS Plus

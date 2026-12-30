@@ -538,7 +538,7 @@ static void paper(uint32_t *fb, const Paper &p, int dark) {
         else for (int i = y0 * W; i < y1 * W; i++) fb[i] = mix(mix(a[i], b[i], t), 0x04060c, dark);
     });
 }
-static const uint32_t *logo = 0; // the user's picture for the top bar (avatar.h); without one the star is drawn
+static const uint32_t *logo = 0; // of the active HEN; without one the star is drawn
 static const uint32_t *backdrop = 0; // the PS5's background (intro.h): what a title with no picture of its own shows
 static std::string clockTime, clockDate; // the time stands in the top right corner
 // what the trophy card under Play shows; filled by cardText() in details.h
@@ -558,13 +558,13 @@ static struct Motion {
     float bare = 0;  // 0..1, the game's picture has its full light
     float dark = 0;  // 0..1, or, without a picture, nothing is left on the screen
 } motion;
-static const int BUTTONS[3] = {1373, 1477, 1581}; // centres: the profile, settings, power
+static const int BUTTONS[3] = {1373, 1477, 1581}; // centres: HEN, settings, power
 // the order of the top bar, by the number of the focus: the tabs, then the buttons
 static const int TOP_BAR[6] = {2, 3, 7, 4, 5, 6};
 static int tabFocus(int tab) { return TOP_BAR[tab]; }
-static void roundButtons(uint32_t *fb, FT_Face f, int on, int up, int a) {
+static void roundButtons(uint32_t *fb, FT_Face f, int on, const char *hen, int up, int a) {
     if (a <= 0) return;
-    const char *name[3] = {tr("Profile", "Профиль"), tr("Settings", "Настройки"), tr("Power", "Питание")};
+    const char *name[3] = {hen, tr("Settings", "Настройки"), tr("Power", "Питание")};
     for (int i = 0; i < 3; i++) {
         const int x = BUTTONS[i];
         const float lit = heat[4 + i];
@@ -595,7 +595,7 @@ static void card(uint32_t *fb, int x, int y, int w, int h, int number, int on, i
 // folder != "" means a folder is open; counts[i] >= 0 means tile i is a folder with that many items.
 static void draw(uint32_t *fb, FT_Face f, const std::vector<Game> &games, const std::vector<int> &counts, const std::string &folder,
                  int sel, float pos, const Paper &behind, const std::string &status, int on, const std::vector<std::string> &tabs, int tab,
-                 const std::set<std::string> &running,
+                 const std::set<std::string> &running, const char *hen,
                  const std::string &card1, const std::string &card2, int percent) {
     const Motion &m = motion;
     const float e = m.lift;
@@ -639,7 +639,7 @@ static void draw(uint32_t *fb, FT_Face f, const std::vector<Game> &games, const 
             rrect(fb, (int)(x + s * 0.14f), (int)(y + s + (k > 0.5f ? 13 : 8)), (int)(s * 0.72f), 4, 2, WHITE, row * 220 / 255);
         if (i == sel && on == 0 && grown >= 1 && m.away <= 0) focus.aim(HOME, 100 + sel, x, y, s, s, r);
     }
-    roundButtons(fb, f, on, up, bar); // over the tiles: their names stand right above them
+    roundButtons(fb, f, on, hen, up, bar); // over the tiles: their names stand right above them
     if (games.empty()) {
         text(fb, light(f), 60, COLUMN, BASE_TITLE, folder.empty() ? tr("Nothing here", "Здесь пусто") : tr("The folder is empty", "Папка пуста"), WHITE, 255);
         int x = icon(fb, f, 5, COLUMN, 750);

@@ -18,7 +18,6 @@
 #include "autorun.h"
 #include "library.h"
 #include "consoleapps.h"
-#include "avatar.h"
 #include "intro.h"
 #include "clock.h"
 #include "update.h"
@@ -107,7 +106,8 @@ int main() {
             if ((found_at[g.id] = foundPlace(g)) != GAMES) apps.insert(g.id);
         places = loadPlaces();
     }
-    ui::logo = avatarIcon(); // the user's picture for the top bar
+    const char *hen = activeHen();
+    ui::logo = henLogo(hen);
     bool redirect = root && access(FLAG, F_OK) == 0;
     std::string status = !root ? tr("Jailbreak failed: enable GoldHEN and restart the app",
                                     "Нет доступа: включите GoldHEN и перезапустите приложение")
@@ -208,8 +208,6 @@ int main() {
             for (auto &id : pinnedIds())
                 for (auto &g : all)
                     if (g.id == id) games.push_back(g), counts.push_back(-1);
-        if (opened < 0) // then GoldHEN's tile, which opens its page: counts 0 keeps it from being played, as the library's
-            games.push_back({GOLDHEN_ID, "GoldHEN", "", goldhenTile()}), counts.push_back(0);
         if (opened < 0) // folders come next, on every tab
             for (int i = 0; i < (int)folders.size(); i++) {
                 int n = 0;
@@ -620,8 +618,14 @@ int main() {
             }
             if (focus != was) dirty = 2;
             if (focus == 11 && was != 11 && totalsLoader.state == 0) totalsLoader.request(user, all); // fresh numbers
-            if (cross && focus == 4) // the user's profile, as the PS5's picture in the top bar opens it
-                openSettings(user, PROFILE_PAGE);
+            if (cross && focus == 4) { // a HEN may have been loaded since the start
+                const char *now = activeHen();
+                if (strcmp(now, hen)) hen = now, free((void *)ui::logo), ui::logo = henLogo(hen), dirty = 2;
+            }
+            if (cross && focus == 4 && !strcmp(hen, "nexHEN")) // page name from nexHEN's source
+                openSettings(user, "pssettings:play?mode=settings&function=nexhen_toolbox");
+            else if (cross && focus == 4) // GoldHEN's own page, as in Orbita's source
+                openSettings(user, "pssettings:play?mode=settings&function=goldhen_menu");
             else if (cross && focus == 5) // this app's own settings
                 rows = {{redirect ? tr("Pin main menu: On", "Зафиксировать главное меню: вкл")
                           : tr("Pin main menu: Off", "Зафиксировать главное меню: выкл"), REDIRECT},
@@ -645,7 +649,7 @@ int main() {
             else if ((down & ORBIS_PAD_BUTTON_OPTIONS) || (cross && focus == 1 && !games.empty())) {
                 rows.clear(), item = 0, menuNumber++, dirty = 2, powerMenu = false;
                 menuAtDots = cross && focus == 1;
-                target = games.empty() || games[sel].id == LIB_ID || games[sel].id == GOLDHEN_ID ? "" : games[sel].id;
+                target = games.empty() || games[sel].id == LIB_ID ? "" : games[sel].id;
                 auto add = [&](const char *label, Act a) { rows.push_back({label, a}); };
                 if (!target.empty() && !isFolder(target) && !apps.count(target))
                     add("\xe2\x98\x85 GoldHEN Patch Menu \xe2\x98\x85", PATCHES); // games only
@@ -668,8 +672,6 @@ int main() {
                     if (!target.empty() && target != DCORD_ID && !systemApp(target)) add(tr("Delete", "Удалить"), DELETE);
                 }
                 add(tr("Cancel", "Отмена"), CANCEL);
-            } else if (cross && (focus == 0 || focus == 8) && !games.empty() && games[sel].id == GOLDHEN_ID) {
-                openSettings(user, GOLDHEN_PAGE); // GoldHEN's own page: what the top bar's star used to open
             } else if (cross && (focus == 0 || focus == 8) && !games.empty() && games[sel].id == LIB_ID) {
                 lib.open(tab), page = 5, status = "", dirty = 2;
             } else if (cross && (focus == 0 || focus == 8) && !games.empty() && counts[sel] >= 0) { // open a folder
@@ -915,7 +917,6 @@ int main() {
         if (!games.empty() && cache.count(games[sel].id)) cardText(cache[games[sel].id], card1, card2, percent);
         if (!games.empty() && games[sel].id == DCORD_ID) card1 = dcordLine;
         if (!games.empty() && games[sel].id == LIB_ID) card1 = tr("Games and apps", "Игры и приложения");
-        if (!games.empty() && games[sel].id == GOLDHEN_ID) card1 = tr("GoldHEN settings", "Настройки GoldHEN");
         if (picking)
             drawPicker(fb, face, base, folders[pickFolder].name, all, placeOf, folders, pickFolder, chosen, pickRow, pickTop);
         else if (patching) drawPatches(fb, face, base, patchGame, patchVersion, patches, patchRow, patchError);
@@ -928,7 +929,7 @@ int main() {
             static const std::vector<std::string> tabs = {tabName(GAMES), tabName(MEDIA), tabName(HOMEBREW)};
             const ui::Paper behind = m.bare > 0 ? ui::Paper{base, plain.get(), ease(m.bare)} : ui::Paper{from, base, ease(turn)};
             ui::draw(fb, face, games, counts, opened >= 0 ? folders[opened].name : "", sel, pos, behind, status, focus, tabs, tab,
-                     running, card1, card2, percent);
+                     running, hen, card1, card2, percent);
             if (m.dash > 0) drawDash(fb, face, totals, totalsReady, connected, m.dash);
         }
         if (item >= 0) { // what is behind a menu steps back
