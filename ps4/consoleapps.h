@@ -1,25 +1,29 @@
-// The console's own apps (Remote Play, the gallery, Explorar...). They are the NPXS titles on its home screen,
-// listed in app.db: that file is only read, never changed. Each one's name and picture are in its own folder.
+// The console's own apps (Remote Play, the gallery, the Store, Explorar...). They are the NPXS titles on its home
+// screen, listed in app.db: that file is only read, never changed. Each one's name and picture are in its own folder.
 #pragma once
 #include <algorithm>
 #include <cctype>
 #include <set>
 #include "console_icons.h"
+#include "tile_icons.h"
 #include "details.h"
 #include "games.h"
 #define APP_DB "/system_data/priv/mms/app.db"
-#define HOMEBREW_STORE "NPXS39041" // pinned at the start of the home row, with Explorar
+#define HOMEBREW_STORE "NPXS39041" // an app of the home row like the others: found by its id
+#define GOLDHEN_ID "G:"            // the GoldHEN tile of the home row: it opens GoldHEN's own page, and is not played
+#define GOLDHEN_PAGE "pssettings:play?mode=settings&function=goldhen_menu" // page name from Orbita's source
 
 // The console's own titles can be opened and renamed, but never uninstalled.
 static bool systemApp(const std::string &id) { return !id.compare(0, 4, "NPXS"); }
 
-static std::string exploreId; // the console's Explorar, once consoleGames has found it
+static std::string storeId, exploreId; // the PlayStation Store and Explorar of this console, once consoleGames has found them
 
-// The titles kept at the start of the home row on every tab: Explorar first, so it is the one selected at start
+// The titles kept at the start of the home row on every tab: the PlayStation Store, then Explorar, which is the one
+// selected when the launcher starts
 static std::vector<std::string> pinnedIds() {
     std::vector<std::string> ids;
+    if (!storeId.empty()) ids.push_back(storeId);
     if (!exploreId.empty()) ids.push_back(exploreId);
-    ids.push_back(HOMEBREW_STORE);
     return ids;
 }
 static bool pinnedApp(const std::string &id) {
@@ -67,18 +71,20 @@ static std::vector<std::pair<std::string, std::string>> consoleTitles(int user) 
 
 // Which of the console's own titles the launcher shows. The ids differ between firmwares, so the names are used too,
 // in any language; the rest of the console's titles stay out of the launcher.
-enum { OWN_HIDDEN, OWN_REMOTE_PLAY, OWN_GALLERY, OWN_EXPLORE, OWN_STORE };
+enum { OWN_HIDDEN, OWN_REMOTE_PLAY, OWN_GALLERY, OWN_EXPLORE, OWN_STORE, OWN_PLUS, OWN_HOMEBREW };
 static std::string lowerCase(std::string s) {
     for (auto &c : s) c = (char)tolower((unsigned char)c);
     return s;
 }
 static int shownKind(const std::string &id, const std::string &name) {
-    if (id == HOMEBREW_STORE) return OWN_STORE;
+    if (id == HOMEBREW_STORE) return OWN_HOMEBREW;
     const std::string n = lowerCase(name);
     auto has = [&](const char *word) { return n.find(word) != std::string::npos; };
     if (has("remote")) return OWN_REMOTE_PLAY;
     if (has("galer") || has("gallery") || has("foto") || has("photo")) return OWN_GALLERY;
     if (has("explor")) return OWN_EXPLORE;
+    if (has("store") && !has("homebrew")) return OWN_STORE; // the PlayStation Store, not the Homebrew one
+    if (has("plus") && (has("playstation") || has("ps"))) return OWN_PLUS;
     return OWN_HIDDEN;
 }
 
@@ -94,8 +100,14 @@ static uint32_t *embeddedIcon(const unsigned char *png, size_t size) {
     return out;
 }
 
-// Adds the console's own apps that the launcher shows (Remote Play, the gallery, Explorar and the Homebrew Store when
-// it is one of them), sorted by name with the rest. Their folder is on /system when it has one.
+// The picture of the GoldHEN tile, made once and kept for the whole run
+static uint32_t *goldhenTile() {
+    static uint32_t *tile = embeddedIcon(GOLDHEN_PNG_TILE, sizeof(GOLDHEN_PNG_TILE));
+    return tile;
+}
+
+// Adds the console's own apps that the launcher shows (Remote Play, the gallery, Explorar, the PlayStation Store, PS Plus
+// and the Homebrew Store), sorted by name with the rest. Their folder is on /system when it has one.
 static void consoleGames(int user, std::vector<ui::Game> &list) {
     std::set<std::string> have;
     for (auto &g : list) have.insert(g.id);
@@ -114,8 +126,11 @@ static void consoleGames(int user, std::vector<ui::Game> &list) {
         if (kind == OWN_HIDDEN) continue;
         uint32_t *icon = kind == OWN_REMOTE_PLAY ? embeddedIcon(REMOTE_PNG, sizeof(REMOTE_PNG))
                        : kind == OWN_GALLERY     ? embeddedIcon(PHOTOS_PNG, sizeof(PHOTOS_PNG))
-                                             : image(meta + "/icon0.png", ui::ICON, ui::ICON);
+                       : kind == OWN_EXPLORE     ? embeddedIcon(EXPLORE_PNG, sizeof(EXPLORE_PNG))
+                       : kind == OWN_STORE       ? embeddedIcon(STORE_PNG, sizeof(STORE_PNG))
+                                                 : image(meta + "/icon0.png", ui::ICON, ui::ICON);
         if (kind == OWN_EXPLORE && exploreId.empty()) exploreId = id;
+        if (kind == OWN_STORE && storeId.empty()) storeId = id;
         list.push_back({id, name, meta, icon});
         have.insert(id);
     }
