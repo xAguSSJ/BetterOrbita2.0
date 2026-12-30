@@ -148,8 +148,9 @@ struct Library {
         for (int i = top * 6; i < (int)list.size() && i < top * 6 + 18; i++) {
             const Game &g = *list[i];
             int cx = 520 + (i % 6) * 220, y = 200 + (i / 6 - top) * 260;
-            if (i == cell && zone == 1) focus.aim(LIST + 5, i, cx, y, 200, 200, 24); // the focus outline of this page
-            tile(fb, cx, y, 200, 24, g.icon, 255);
+            // square tiles with the small corner of the PS5 library; the focus outline has the same corner
+            if (i == cell && zone == 1) focus.aim(LIST + 5, i, cx, y, 200, 200, 8); // the focus outline of this page
+            tile(fb, cx, y, 200, 8, g.icon, 255);
             if (running.count(g.id)) rrect(fb, cx + 170, y + 4, 24, 24, 12, 0x2ecc71, 255);
             text(fb, f, 24, cx, y + 236, clip(g.name, 13), 0xffffff, i == cell && zone == 1 ? 255 : 170);
         }

@@ -38,7 +38,7 @@ The games in the pictures do not exist: their covers are drawn by [a small progr
 **The screen**
 
 - Three tabs: Games, Media and Homebrew. L1 and R1 change them, and **Options → Move to another tab** moves an app.
-- **Library**, the last tile of the home row: every game and app in one grid, with the sections All, Games and Apps, and a sort (recent, A-Z, Z-A or size). Like Orbita's, it is ported from its code.
+- **Library**, the last tile of the home row: every game and app in one grid, with the sections All, Games and Apps, and a sort (recent, A-Z, Z-A or size). Its tiles are square, and **Options** on a title opens a menu like the home screen's: patch menu, information, rename, another tab, delete.
 - **Settings → Customize**: the background (game pictures, one colour, or your own picture from `/data/orbita/wallpaper.png` or `.jpg`), its colour and brightness, the outline, the order, and the tab it opens with.
 - Quiet music, made by the program itself. `/data/orbita/music.wav` replaces it, and **Settings → Music** turns it off.
 - The letters are the console's own font, read from the console. It is not in the package.
@@ -67,7 +67,7 @@ Read [its warnings](https://github.com/Bib5/dcord-ps4#readme) first: unofficial 
 
 ## What the original has and this does not
 
-This started from Orbita's code of 24 December 2026, before its version 2.20: its favourites and themes are not here. The Library's options menu (rename, favourites, delete on a title in it) is not here either. Open after boot and the Library were ported from Orbita (see Credits). If you want the rest, use [the original](https://github.com/kiabi-design/Ps5-ui-/releases). The version numbers of the two have nothing to do with each other.
+This started from Orbita's code of 24 December 2026, before its version 2.20: its favourites and themes are not here. The Library's options menu has no favourites, since favourites are not here either. Open after boot and the Library were ported from Orbita (see Credits). If you want the rest, use [the original](https://github.com/kiabi-design/Ps5-ui-/releases). The version numbers of the two have nothing to do with each other.
 
 ## Credits
 

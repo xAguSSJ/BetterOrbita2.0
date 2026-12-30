@@ -343,7 +343,21 @@ int main() {
                 if (down & ORBIS_PAD_BUTTON_CIRCLE) patching = false, dirty = 2;
                 down = 0;
             }
-            if (page == 5 && item < 0) { // the library: sections, grid and sort; it has no menu of its own yet
+            if (page == 5 && item < 0) { // the library: sections, grid and sort
+                if (down & ORBIS_PAD_BUTTON_OPTIONS) { // a menu of the title in focus, as on the home screen
+                    if (const ui::Game *g = lib.selected(all, apps)) {
+                        target = g->id, rows.clear(), item = 0, menuNumber++, dirty = 2, powerMenu = false, menuAtDots = false;
+                        auto add = [&](const char *label, Act a) { rows.push_back({label, a}); };
+                        if (!apps.count(target)) add("\xe2\x98\x85 GoldHEN Patch Menu \xe2\x98\x85", PATCHES); // games only
+                        if (running.count(target) && target != DCORD_ID) add(tr("Close app", "Закрыть приложение"), CLOSE_APP);
+                        add(tr("Information", "Сведения"), INFO);
+                        add(tr("Rename", "Переименовать"), RENAME);
+                        add(tr("Move to another tab", "Переместить в другой раздел"), MOVE_TAB);
+                        if (target != DCORD_ID) add(tr("Delete", "Удалить"), DELETE);
+                        add(tr("Cancel", "Отмена"), CANCEL);
+                    }
+                    down = 0;
+                }
                 bool close = false;
                 std::string id = down ? lib.input(down, all, apps, close) : "";
                 if (close) page = 0;
@@ -378,11 +392,11 @@ int main() {
                 if (down & ORBIS_PAD_BUTTON_CIRCLE) page = 0, dirty = 2;
                 down = 0;
             }
-            if (page) { // information or trophies of one game
+            if (page && page != 5) { // information or trophies of one game; the library has its own input and its menu
                 int count = page == 4 ? libDetails.trophies.size() : page == 2 ? details.trophies.size() : 0;
                 if ((down & ORBIS_PAD_BUTTON_UP) && scroll > 0) scroll--, dirty = 2;
                 if ((down & ORBIS_PAD_BUTTON_DOWN) && scroll + 6 < count) scroll++, dirty = 2;
-                if (down & ORBIS_PAD_BUTTON_CIRCLE) page = page == 4 ? 3 : 0, dirty = 2;
+                if (down & ORBIS_PAD_BUTTON_CIRCLE) page = page == 4 ? 3 : page == 6 ? 5 : 0, dirty = 2;
                 down = 0;
             }
             if (item >= 0) { // menu
@@ -399,6 +413,13 @@ int main() {
                     for (int i = 0; i < (int)games.size(); i++)
                         if (games[i].id == target) t = i;
                     if (isFolder(target)) dir = atoi(target.c_str() + 2);
+                    // the title the menu belongs to: on the home row, or only in the library
+                    ui::Game title = {"", "", "", 0};
+                    bool hasTitle = t >= 0;
+                    if (t >= 0) title = games[t];
+                    else if (!target.empty() && !isFolder(target))
+                        for (auto &g : all)
+                            if (g.id == target) title = g, hasTitle = true;
                     if (pick == REST) power(POWER_REST);
                     else if (pick == OFF) power(POWER_OFF);
                     else if (pick == RESTART) power(POWER_RESTART);
@@ -463,8 +484,8 @@ int main() {
                             opened = -1, rebuild("F:" + std::to_string(folders.size() - 1));
                             startPicker(folders.size() - 1);
                         }
-                    } else if (t >= 0 && pick == PATCHES) {
-                        patchGame = games[t];
+                    } else if (hasTitle && pick == PATCHES) {
+                        patchGame = title;
                         patchVersion = sfoGet(patchGame.meta + "/param.sfo", "APP_VER");
                         patches = loadPatches(patchGame.id, patchVersion);
                         patching = true, patchRow = 0, patchError = "";
@@ -483,26 +504,30 @@ int main() {
                         rebuild("");
                         status = tr("Folder deleted, its contents are back on the home screen",
                                     "Папка удалена, её содержимое вернулось на главный экран");
-                    } else if (t >= 0 && pick == MOVE_TAB) {
+                    } else if (hasTitle && pick == MOVE_TAB) {
                         rows.clear();
                         for (int i = 0; i < TABS; i++)
                             if (i != placeOf(target)) rows.push_back({std::string(tr("To ", "В раздел ")) + tabName(i), (Act)(TO_TAB + i)});
                         if (places.count(target)) rows.push_back({tr("Where BetterOrbita put it", "Куда поместила BetterOrbita"), TO_FOUND});
                         rows.push_back({tr("Cancel", "Отмена"), CANCEL});
                         item = 0, menuNumber++;
-                    } else if (t >= 0 && pick >= TO_TAB && pick <= TO_FOUND) {
+                    } else if (hasTitle && pick >= TO_TAB && pick <= TO_FOUND) {
                         const int to = pick == TO_FOUND ? -1 : pick - TO_TAB;
                         if (savePlace(target, to)) {
                             if (to < 0) places.erase(target);
                             else places[target] = to;
-                            const std::string beside = t + 1 < (int)games.size() ? games[t + 1].id : t ? games[t - 1].id : ""; // stay where we were
-                            status = games[t].name + tr(" is now in ", ": теперь в разделе ") + tabName(placeOf(target));
+                            const std::string beside = t < 0 ? std::string() : t + 1 < (int)games.size() ? games[t + 1].id : t ? games[t - 1].id : ""; // stay where we were
+                            status = title.name + tr(" is now in ", ": теперь в разделе ") + tabName(placeOf(target));
                             rebuild(beside);
                         } else status = tr("Could not save", "Не удалось сохранить");
-                    } else if (t >= 0 && pick == CLOSE_APP) closeApp(target), behind.erase(target), checked = 0, scanning = false;
-                    else if (t >= 0 && pick == INFO) details = loadDetails(games[t], user), page = 1, scroll = 0;
+                    } else if (hasTitle && pick == CLOSE_APP) closeApp(target), behind.erase(target), checked = 0, scanning = false;
+                    else if (hasTitle && pick == INFO) {
+                        if (page == 5) libGame = title, libDetails = loadDetails(title, user), page = 6; // back to the library later
+                        else details = loadDetails(title, user), page = 1;
+                        scroll = 0;
+                    }
                     else if (pick == TAKE_OUT && opened >= 0) folders[opened].ids.erase(target), save(), rebuild("");
-                    else if (t >= 0 && pick == RENAME) {
+                    else if (hasTitle && pick == RENAME) {
                         std::string name = cleanName(keyboard(user, tr("New name", "Новое название"), present));
                         FILE *f = name.empty() ? 0 : fopen(NAMES, "a");
                         if (f) {
@@ -512,11 +537,11 @@ int main() {
                             rebuild(target);
                         }
                         prev = ~0u;
-                    } else if (t >= 0 && pick == DELETE) {
+                    } else if (hasTitle && pick == DELETE) {
                         rows = {{tr("No, keep it", "Нет, оставить"), CANCEL},
                                 {tr("Yes, delete ", "Да, удалить ") + target, DELETE_YES}};
                         item = 0, menuNumber++;
-                    } else if (t >= 0 && pick == DELETE_YES) {
+                    } else if (hasTitle && pick == DELETE_YES) {
                         if (uninstall(target) == 0) removed(target, ""), status = tr("Deleted", "Удалено");
                         else status = tr("Delete failed", "Не удалось удалить");
                     }
@@ -858,7 +883,9 @@ int main() {
             for (auto &row : rows) labels.push_back(row.first);
         int below = ui::PLAY + ui::PLAY_H - (24 + 64 * (int)rows.size()); // beside "..." or beside the tile (Options)
         if (below < 20) below = 20;
-        const int menuX = powerMenu ? 1300 : menuAtDots ? 620 : ui::NEXT, menuY = powerMenu ? 140 : menuAtDots ? below : ui::ROW;
+        const bool inLib = page == 5; // a menu from the library stands beside the title in focus, as in Orbita
+        const int menuX = powerMenu ? 1300 : inLib ? 720 + lib.cell % 6 * 220 : menuAtDots ? 620 : ui::NEXT,
+                  menuY = powerMenu ? 140 : inLib ? 180 : menuAtDots ? below : ui::ROW;
         if (!dirty && again && item >= 0) ui::panel(0, face, labels, item, menuX, menuY, menuNumber), ui::focus.take();
         again = false;
         if (dirty) {
@@ -872,6 +899,7 @@ int main() {
             drawPicker(fb, face, base, folders[pickFolder].name, all, placeOf, folders, pickFolder, chosen, pickRow, pickTop);
         else if (patching) drawPatches(fb, face, base, patchGame, patchVersion, patches, patchRow, patchError);
         else if (page == 5) lib.draw(fb, face, base, all, apps, running, status);
+        else if (page == 6) drawDetails(fb, face, base, libGame, libDetails, scroll, 1); // information of a title in the library
         else if (page == 3) drawLibrary(fb, face, base, totals, all, libRow, libTop);
         else if (page == 4) drawDetails(fb, face, base, libGame, libDetails, scroll, 2);
         else if (page) drawDetails(fb, face, base, games[sel], details, scroll, page);
