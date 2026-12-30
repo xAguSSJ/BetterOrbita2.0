@@ -120,6 +120,7 @@ static void consoleGames(int user, std::vector<ui::Game> &list) {
                        : kind == OWN_GALLERY     ? embeddedIcon(PHOTOS_PNG, sizeof(PHOTOS_PNG))
                        : kind == OWN_EXPLORE     ? embeddedIcon(EXPLORE_PNG, sizeof(EXPLORE_PNG))
                        : kind == OWN_STORE       ? embeddedIcon(STORE_PNG, sizeof(STORE_PNG))
+                       : kind == OWN_PLUS        ? embeddedIcon(PLUS_PNG, sizeof(PLUS_PNG))
                                                  : image(meta + "/icon0.png", ui::ICON, ui::ICON);
         if (kind == OWN_EXPLORE && exploreId.empty()) exploreId = id;
         if (kind == OWN_STORE && storeId.empty()) storeId = id;
