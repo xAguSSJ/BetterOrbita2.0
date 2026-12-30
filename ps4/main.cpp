@@ -17,6 +17,7 @@
 #include "hen.h"
 #include "autorun.h"
 #include "library.h"
+#include "consoleapps.h"
 #include "clock.h"
 #include "update.h"
 
@@ -94,6 +95,7 @@ int main() {
     if (root) lncReady();
     if (root) {
         all = loadGames();
+        consoleGames(user, all); // Remote Play, Media Gallery and the rest of the console's own apps
         discord::add(all);
         folders = loadFolders();
         applyNames(all);
@@ -353,7 +355,7 @@ int main() {
                         add(tr("Information", "Сведения"), INFO);
                         add(tr("Rename", "Переименовать"), RENAME);
                         add(tr("Move to another tab", "Переместить в другой раздел"), MOVE_TAB);
-                        if (target != DCORD_ID) add(tr("Delete", "Удалить"), DELETE);
+                        if (target != DCORD_ID && !systemApp(target)) add(tr("Delete", "Удалить"), DELETE);
                         add(tr("Cancel", "Отмена"), CANCEL);
                     }
                     down = 0;
@@ -537,11 +539,11 @@ int main() {
                             rebuild(target);
                         }
                         prev = ~0u;
-                    } else if (hasTitle && pick == DELETE) {
+                    } else if (hasTitle && pick == DELETE && !systemApp(target)) {
                         rows = {{tr("No, keep it", "Нет, оставить"), CANCEL},
                                 {tr("Yes, delete ", "Да, удалить ") + target, DELETE_YES}};
                         item = 0, menuNumber++;
-                    } else if (hasTitle && pick == DELETE_YES) {
+                    } else if (hasTitle && pick == DELETE_YES && !systemApp(target)) {
                         if (uninstall(target) == 0) removed(target, ""), status = tr("Deleted", "Удалено");
                         else status = tr("Delete failed", "Не удалось удалить");
                     }
@@ -659,7 +661,7 @@ int main() {
                     if (opened >= 0 && !target.empty()) add(tr("Remove from folder", "Убрать из папки"), TAKE_OUT);
                     if (opened < 0 && !target.empty()) add(tr("Move to another tab", "Переместить в другой раздел"), MOVE_TAB);
                     if (opened < 0) add(tr("Create folder", "Создать папку"), NEW_FOLDER);
-                    if (!target.empty() && target != DCORD_ID) add(tr("Delete", "Удалить"), DELETE);
+                    if (!target.empty() && target != DCORD_ID && !systemApp(target)) add(tr("Delete", "Удалить"), DELETE);
                 }
                 add(tr("Cancel", "Отмена"), CANCEL);
             } else if (cross && (focus == 0 || focus == 8) && !games.empty() && games[sel].id == LIB_ID) {
