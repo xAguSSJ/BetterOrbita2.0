@@ -1,4 +1,4 @@
-// PS5-style Game Library: its title, the Games and Apps tabs, a count and a sort, and a grid of square covers.
+// PS5-style Game Library: its icon and title, the Games and Apps tabs, a count and a sort, and a grid of square covers.
 // Ported from Orbita (GPL-3.0).
 #pragma once
 #include <map>
@@ -9,13 +9,13 @@
 #include "library_icon.h"
 #define LIB_ID "L:" // the last tile of the home row
 #define LIB_SORT "/user/data/ifps5_library.txt"
-// the grid, as the PS5 shows its covers: five across, square, two rows on the screen
+// the grid, as the PS5 shows it on a 1920x1080 screen: five square covers across, and a third row cut by the bottom edge
 #define LIB_COLS 5
-#define LIB_ROWS 2
+#define LIB_ROWS 3
 #define LIB_COVER 296
 #define LIB_PITCH 320
-#define LIB_X 140
-#define LIB_Y 330
+#define LIB_X 172
+#define LIB_Y 300
 static uint32_t *libraryIcon(); // the picture of the title, at the end of this file
 
 struct Library {
@@ -119,7 +119,7 @@ struct Library {
             if (right && section < 2) section++, cell = top = 0;
             if (dn) zone = 2;
             if (ok) zone = 1;
-        } else if (zone == 2) { // the count and the sort button
+        } else if (zone == 2) { // the count and the sort
             if (dn) zone = 1;
             if (up) zone = 0;
             if (ok) zone = 3, row = sort[section];
@@ -130,8 +130,9 @@ struct Library {
             if (dn && n && cell / LIB_COLS < (n - 1) / LIB_COLS) cell = cell + LIB_COLS < n ? cell + LIB_COLS : n - 1;
             if (ok && n) zone = 4, row = 0, ask = list[cell]->id, askName = list[cell]->name;
         }
+        // the row in focus stays whole on the screen: the third row is the one that may be cut
         if (cell / LIB_COLS < top) top = cell / LIB_COLS;
-        if (cell / LIB_COLS > top + LIB_ROWS - 1) top = cell / LIB_COLS - (LIB_ROWS - 1);
+        if (cell / LIB_COLS > top + 1) top = cell / LIB_COLS - 1;
         return "";
     }
     void draw(uint32_t *fb, FT_Face f, const uint32_t *base, const std::vector<ui::Game> &all, const std::set<std::string> &apps,
@@ -141,27 +142,30 @@ struct Library {
         const auto &list = items(all, apps);
         if (cell >= (int)list.size()) cell = list.empty() ? 0 : list.size() - 1; // a title was deleted
         if (top > cell / LIB_COLS) top = cell / LIB_COLS;
-        // the title of the page, then the two tabs
-        tile(fb, LIB_X, 56, 72, 14, libraryIcon(), 255);
-        text(fb, f, 52, LIB_X + 96, 112, tr("Game Library", "Game Library"), 0xffffff, 255);
+        const int right = LIB_X + (LIB_COLS - 1) * LIB_PITCH + LIB_COVER; // the right edge of the grid
+        // the icon and the title of the page
+        tile(fb, 51, 46, 78, 16, libraryIcon(), 255);
+        text(fb, f, 28, LIB_X, 100, tr("Game Library", "Game Library"), 0xffffff, 255);
+        text(fb, f, 22, right - width(f, 22, status), 100, status, 0xffffff, 220);
+        // the tabs: the one in use is white, and it has a line under it while the pad is on them
         const char *names[2] = {tr("Games", "Игры"), tr("Apps", "Приложения")};
-        int x = LIB_X;
+        int tx = LIB_X;
         for (int i = 0; i < 2; i++) {
-            const int w = width(f, 36, names[i]);
             const bool on = i + 1 == section;
-            if (on) rrect(fb, x - 24, 160, w + 48, 60, 30, 0xffffff, zone == 0 ? 90 : 40); // the tab in use
-            text(fb, f, 36, x, 202, names[i], 0xffffff, on ? 255 : 150);
-            x += w + 96;
+            text(fb, f, 26, tx, 170, names[i], 0xffffff, on ? 255 : 110);
+            if (on && zone == 0) rrect(fb, tx, 182, width(f, 26, names[i]), 4, 2, 0xffffff, 255);
+            tx += width(f, 26, names[i]) + 68;
         }
-        // the count at the left, the sort at the right
-        text(fb, f, 28, LIB_X, 280, std::string(tr("All: ", "Все: ")) + std::to_string(list.size()), 0xffffff, 200);
+        // the count at the left of the grid, the sort at its right edge, and the sort button at the left
+        text(fb, f, 22, LIB_X, 268, std::string(tr("All: ", "Все: ")) + std::to_string(list.size()), 0xffffff, 200);
         const std::string label = std::string(tr("Sort by: ", "Сортировка: ")) + sortName(sort[section]);
-        const int w = width(f, 28, label) + 100, sx = 1780 - w;
-        rrect(fb, sx, 236, w, 68, 34, 0xffffff, zone == 2 ? 100 : 40);
-        icon(fb, f, 3, sx + 14, 248);
-        text(fb, f, 28, sx + 72, 280, label, 0xffffff, 255);
-        text(fb, f, 26, LIB_X, 1046, status, 0xffffff, 220);
-        if (list.empty()) text(fb, f, 34, LIB_X, LIB_Y + 60, tr("Nothing here", "Здесь пусто"), 0xffffff, 220);
+        text(fb, f, 24, right - width(f, 24, label), 268, label, 0xffffff, zone == 2 ? 255 : 200);
+        rrect(fb, 54, 418, 60, 60, 30, 0xffffff, zone == 2 ? 90 : 35);
+        for (int i = 0; i < 3; i++) {
+            const int w = 28 - i * 4;
+            rrect(fb, 84 - w / 2, 436 + i * 12, w, 4, 2, 0xffffff, zone == 2 ? 255 : 170);
+        }
+        if (list.empty()) text(fb, f, 30, LIB_X, LIB_Y + 60, tr("Nothing here", "Здесь пусто"), 0xffffff, 220);
         for (int i = top * LIB_COLS; i < (int)list.size() && i < (top + LIB_ROWS) * LIB_COLS; i++) {
             const Game &g = *list[i];
             const int cx = LIB_X + (i % LIB_COLS) * LIB_PITCH, y = LIB_Y + (i / LIB_COLS - top) * LIB_PITCH;
@@ -169,12 +173,13 @@ struct Library {
             if (i == cell && zone == 1) focus.aim(LIST + 5, i, cx, y, LIB_COVER, LIB_COVER, 8); // the focus outline of this page
             tile(fb, cx, y, LIB_COVER, 8, g.icon, 255);
             if (running.count(g.id)) rrect(fb, cx + LIB_COVER - 36, y + 12, 24, 24, 12, 0x2ecc71, 255);
+            // the name of the title in focus, in the space under its cover
+            if (i == cell && zone == 1) text(fb, f, 20, cx, y + LIB_COVER + 20, clip(g.name, 26), 0xffffff, 255);
         }
-        if (zone == 1 && !list.empty()) text(fb, f, 34, LIB_X, 1000, clip(list[cell]->name, 44), 0xffffff, 255);
         if (zone == 3) {
             std::vector<std::string> rows;
             for (int i = 0; i < 4; i++) rows.push_back(sortName(i));
-            panel(fb, f, rows, row, 1300, 322, 9); // a menu of its own on the focus's surfaces, under the sort
+            panel(fb, f, rows, row, right - 440, 290, 9); // a menu of its own on the focus's surfaces, under the sort
         }
         if (zone == 4) {
             rrect(fb, 0, 0, W, H, 0, 0x000000, 150);
