@@ -179,7 +179,8 @@ int main() {
     std::vector<ui::Area> litAt[2]; // where the focus was drawn, on each of the two
     uint64_t shownAt = 0;
     bool armed = false;         // X is down
-    ui::compose(base, 0);
+    intro::prepare();
+    ui::compose(base, look::now[look::BACKGROUND] == look::PICTURES ? ui::backdrop : 0);
     int sel = 0, frame = 0, dirty = 2;
     float pos = 0, speed = 0;
     std::vector<uint32_t *> folderIcons;
@@ -229,7 +230,7 @@ int main() {
         for (int i = 0; i < (int)games.size(); i++)
             if (games[i].id == keep) sel = i;
         pos = sel, speed = 0, shownId = "", dirty = 2;
-        if (games.empty()) turnFrom(0.33f), ui::compose(base, 0), loaded = soft = "";
+        if (games.empty()) turnFrom(0.33f), ui::compose(base, look::now[look::BACKGROUND] == look::PICTURES ? ui::backdrop : 0), loaded = soft = "";
         if (games.empty() && (focus == 1 || focus >= 8)) focus = 0;
         if (!games.empty() && counts[sel] >= 0 && (focus == 9 || focus == 10)) focus = 0;
     };
@@ -757,6 +758,7 @@ int main() {
             }
             wall.state = 0;
         }
+        wall.sky = look::now[look::BACKGROUND] == look::PICTURES; // the titles with no picture of their own get the PS5's background
         if (wall.state == 0 && !games.empty() && leaving.empty()) {
             const std::string id = look::picture(games[sel]), where = look::folder(games[sel]);
             const auto small = wall.small.find(id);

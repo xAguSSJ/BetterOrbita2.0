@@ -71,6 +71,7 @@ struct Wallpaper {
     std::atomic<int> state{0}; // 0 idle, 1 working, 2 ready
     int job = FULL;
     std::string id, meta;
+    std::atomic<bool> sky{false}; // a title with no picture of its own shows the PS5's background, not the plain one
     uint32_t *out = 0; // a whole screen, given by who uses it
     Picture plain; // after FULL: the picture itself, with all its light
     std::map<std::string, Picture> kept; // sharp ones, 8 MB each. Only while idle, or in the thread; so is "small"
@@ -131,7 +132,8 @@ struct Wallpaper {
         if (w->job != SOFT) w->keepSmall(img.get());
         if (w->job == FULL || w->job == BESIDE) old = img;
         if (!old) w->kept.erase(w->id);
-        if (w->job == FULL || w->job == SOFT) ui::compose(w->out, img.get());
+        const uint32_t *fill = w->sky ? ui::backdrop : 0; // no picture of its own: the PS5's background, if it is in the modes that have it
+        if (w->job == FULL || w->job == SOFT) ui::compose(w->out, img ? img.get() : fill);
         if (w->job == FULL) w->plain = img;
         w->state = w->job == AHEAD || w->job == BESIDE ? 0 : 2;
         return 0;

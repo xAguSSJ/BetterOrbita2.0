@@ -42,7 +42,7 @@ The games in the pictures do not exist: their covers are drawn by [a small progr
 - After the pinned ones comes a **GoldHEN** tile, which opens GoldHEN's own page. The top bar's first button is your PS4 profile's picture, round as on the PS5, and it opens the profile. A picture at `/data/orbita/avatar.png` or `.jpg` is used for it; without one, a plain silhouette.
 - At start, the PS5 background with its warm light and golden particles comes up while the apps load. The particles fade out, and then the launcher's own screen melts in.
 - **Game Library**, the last tile of the home row: its games and apps in two tabs, Games and Apps, with a count and a sort (recent, A-Z, Z-A or size). The covers are square and the same size as the PS5's, and **Options** on a title opens a menu like the home screen's: patch menu, information, rename, another tab, delete.
-- **Settings → Customize**: the background (game pictures, one colour, or your own picture from `/data/orbita/wallpaper.png` or `.jpg`), its colour and brightness, the outline, the order, and the tab it opens with.
+- **Settings → Customize**: the background (game pictures, one colour, or your own picture from `/data/orbita/wallpaper.png` or `.jpg`), its colour and brightness, the outline, the order, and the tab it opens with. With game pictures, a title with no picture of its own, such as the console's apps, shows the PS5's background, with its light.
 - Quiet music, made by the program itself. `/data/orbita/music.wav` replaces it, and **Settings → Music** turns it off.
 - The letters are the console's own font, read from the console. It is not in the package.
 

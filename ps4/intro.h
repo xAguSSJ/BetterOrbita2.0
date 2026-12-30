@@ -62,6 +62,11 @@ static void makePicture() {
             picture[(size_t)Y * ui::W + X] = pack(c[0], c[1], c[2]);
         }
     }
+    ui::backdrop = picture;
+}
+// Made before the first screen, so that every title with no picture of its own has the background from the start
+static void prepare() {
+    if (!picture) makePicture();
 }
 
 // Most of the particles sit in the band the video's fill: the middle and the lower part of the screen, and a few are
