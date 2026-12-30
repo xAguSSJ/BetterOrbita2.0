@@ -67,19 +67,19 @@ static std::vector<std::pair<std::string, std::string>> consoleTitles(int user) 
 
 // Which of the console's own titles the launcher shows. The ids differ between firmwares, so the names are used too,
 // in any language; the rest of the console's titles stay out of the launcher.
-enum { HIDDEN, REMOTE_PLAY, GALLERY, EXPLORE, HOMEBREW };
+enum { OWN_HIDDEN, OWN_REMOTE_PLAY, OWN_GALLERY, OWN_EXPLORE, OWN_STORE };
 static std::string lowerCase(std::string s) {
     for (auto &c : s) c = (char)tolower((unsigned char)c);
     return s;
 }
 static int shownKind(const std::string &id, const std::string &name) {
-    if (id == HOMEBREW_STORE) return HOMEBREW;
+    if (id == HOMEBREW_STORE) return OWN_STORE;
     const std::string n = lowerCase(name);
     auto has = [&](const char *word) { return n.find(word) != std::string::npos; };
-    if (has("remote")) return REMOTE_PLAY;
-    if (has("galer") || has("gallery") || has("foto") || has("photo")) return GALLERY;
-    if (has("explor")) return EXPLORE;
-    return HIDDEN;
+    if (has("remote")) return OWN_REMOTE_PLAY;
+    if (has("galer") || has("gallery") || has("foto") || has("photo")) return OWN_GALLERY;
+    if (has("explor")) return OWN_EXPLORE;
+    return OWN_HIDDEN;
 }
 
 // A picture kept in the program, in the size of the icons in memory (ui::ICON); NULL if it cannot be read
@@ -110,12 +110,12 @@ static void consoleGames(int user, std::vector<ui::Game> &list) {
         if (name.empty()) name = sfoGet(meta + "/param.sfo", "TITLE");
         if (name.empty()) name = t.second.empty() ? id : t.second;
         int kind = shownKind(id, name);
-        if (kind == HIDDEN) kind = shownKind(id, t.second);
-        if (kind == HIDDEN) continue;
-        uint32_t *icon = kind == REMOTE_PLAY ? embeddedIcon(REMOTE_PNG, sizeof(REMOTE_PNG))
-                       : kind == GALLERY     ? embeddedIcon(PHOTOS_PNG, sizeof(PHOTOS_PNG))
+        if (kind == OWN_HIDDEN) kind = shownKind(id, t.second);
+        if (kind == OWN_HIDDEN) continue;
+        uint32_t *icon = kind == OWN_REMOTE_PLAY ? embeddedIcon(REMOTE_PNG, sizeof(REMOTE_PNG))
+                       : kind == OWN_GALLERY     ? embeddedIcon(PHOTOS_PNG, sizeof(PHOTOS_PNG))
                                              : image(meta + "/icon0.png", ui::ICON, ui::ICON);
-        if (kind == EXPLORE && exploreId.empty()) exploreId = id;
+        if (kind == OWN_EXPLORE && exploreId.empty()) exploreId = id;
         list.push_back({id, name, meta, icon});
         have.insert(id);
     }
