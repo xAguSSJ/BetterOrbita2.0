@@ -1,6 +1,6 @@
-// The start animation: the PS5's background, a warm light from above and a cool glow on the floor, with golden
-// particles drifting over it while the apps load. Then the particles go and the launcher's own screen comes in. The
-// background is made here from numbers at start; nothing of the console's is copied.
+// The start animation: the PS5's background, with golden particles drifting over it while the apps load. Then the
+// particles go and the launcher's own screen comes in. The background is one frame of the PS5 video, full HD, kept in
+// sky_picture.h and decoded once at start.
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -9,6 +9,7 @@
 #include <math.h>
 #include <vector>
 #include "ui.h"
+#include "sky_picture.h"
 
 namespace intro {
 struct Dot { float x, y, r, speed, drift, phase, alpha, cr, cg, cb; };
@@ -27,41 +28,15 @@ static uint32_t pack(float r, float g, float b) {
     return (uint32_t)clamp255(r) << 16 | (uint32_t)clamp255(g) << 8 | (uint32_t)clamp255(b);
 }
 
-// The light is made a quarter of the size first (it is soft, so nothing is lost), then stretched over the screen.
+// The PS5's background: the frame of its video, already full HD, so it is only decoded here (stb_image comes from games.h).
 static void makePicture() {
-    const int w = ui::W / 4, h = ui::H / 4;
-    std::vector<float> small((size_t)w * h * 3);
-    for (int y = 0; y < h; y++)
-        for (int x = 0; x < w; x++) {
-            const float fx = (x + 0.5f) / w, fy = (y + 0.5f) / h;
-            // the beam: from the top, a little left of the middle, wider and dimmer as it goes down
-            const float cx = 0.15f + 0.08f * fy, half = 0.03f + 0.10f * fy, d = (fx - cx) / half;
-            const float beam = expf(-0.5f * d * d) * powf(1 - fy, 2.2f);
-            // the glow on the floor, bluish
-            const float ex = (fx - 0.28f) / 0.42f, ey = (fy - 0.93f) / 0.12f, floor = expf(-0.5f * (ex * ex + ey * ey));
-            float *p = &small[((size_t)y * w + x) * 3];
-            p[0] = 6 + 141 * beam + 28 * floor;
-            p[1] = 8 + 123 * beam + 34 * floor;
-            p[2] = 13 + 105 * beam + 42 * floor;
-        }
+    int w = 0, h = 0, c = 0;
+    unsigned char *s = stbi_load_from_memory(SKY_PNG, (int)sizeof(SKY_PNG), &w, &h, &c, 3);
+    const bool ok = s && w == ui::W && h == ui::H;
     picture = (uint32_t *)malloc((size_t)ui::W * ui::H * 4);
-    for (int Y = 0; picture && Y < ui::H; Y++) {
-        const float sy = (Y + 0.5f) / 4 - 0.5f;
-        const int y0 = std::max(0, std::min((int)floorf(sy), h - 1)), y1 = std::min(y0 + 1, h - 1);
-        const float ty = std::max(0.f, std::min(1.f, sy - y0));
-        for (int X = 0; X < ui::W; X++) {
-            const float sx = (X + 0.5f) / 4 - 0.5f;
-            const int x0 = std::max(0, std::min((int)floorf(sx), w - 1)), x1 = std::min(x0 + 1, w - 1);
-            const float tx = std::max(0.f, std::min(1.f, sx - x0));
-            float c[3];
-            for (int k = 0; k < 3; k++) {
-                const float top = small[((size_t)y0 * w + x0) * 3 + k] * (1 - tx) + small[((size_t)y0 * w + x1) * 3 + k] * tx;
-                const float low = small[((size_t)y1 * w + x0) * 3 + k] * (1 - tx) + small[((size_t)y1 * w + x1) * 3 + k] * tx;
-                c[k] = top * (1 - ty) + low * ty;
-            }
-            picture[(size_t)Y * ui::W + X] = pack(c[0], c[1], c[2]);
-        }
-    }
+    for (int i = 0; picture && i < ui::W * ui::H; i++)
+        picture[i] = ok ? (uint32_t)(s[i * 3] << 16 | s[i * 3 + 1] << 8 | s[i * 3 + 2]) : 0x06080d; // no picture: the dark
+    stbi_image_free(s);
     ui::backdrop = picture;
 }
 // Made before the first screen, so that every title with no picture of its own has the background from the start
