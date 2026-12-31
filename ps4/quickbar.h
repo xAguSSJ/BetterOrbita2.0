@@ -4,7 +4,7 @@
 #include <stdlib.h>
 #include <string>
 #include <vector>
-#include "stb_image.h"
+// stb_image comes from games.h, which comes first (it has no include guard, so it is not included twice)
 #include "quick_icons.h"
 #include "settings.h"
 #include "system.h"
