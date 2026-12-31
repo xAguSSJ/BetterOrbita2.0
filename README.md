@@ -2,7 +2,7 @@
 
 <img src="ps4/icon0.png" alt="" width="120">
 
-# BetterOrbita
+# Prospery Launcher
 
 **A home screen for a jailbroken PS4 that looks and moves like the PS5's.**
 
@@ -21,7 +21,7 @@ The games in the pictures do not exist: their covers are drawn by [a small progr
 
 ## Install
 
-1. Download a package from [Releases](../../releases): **BetterOrbita** alone, or **BetterOrbita+Dcord** with the add-on. Install one of them, not both.
+1. Download a package from [Releases](../../releases): **Prospery Launcher** alone, or **Prospery Launcher+Dcord** with the add-on. Install one of them, not both.
 2. Copy it to `/data/pkg` or a USB drive, and install it from GoldHEN's Package Installer. It takes the place of Orbita if you have that: they are the same app (IFPS00001).
 3. Open it with GoldHEN running. From then on the PS button opens it. **Power → Go to the PS4 home menu** gives the button back until you open it again.
 4. For **Open after boot** to work, switch on AutoRun in GoldHEN's settings.
@@ -50,11 +50,11 @@ The games in the pictures do not exist: their covers are drawn by [a small progr
 
 ## The add-on: Dcord
 
-`BetterOrbita+Dcord` has [Dcord PS4](https://github.com/Bib5/dcord-ps4), a Discord client, as one of the apps on the home screen: chat, calls, calls that go on in games, and sharing the screen. It opens without leaving the home screen, and the call goes on when you go back. The Dcord app itself is hidden from the list while it is inside.
+`Prospery Launcher+Dcord` has [Dcord PS4](https://github.com/Bib5/dcord-ps4), a Discord client, as one of the apps on the home screen: chat, calls, calls that go on in games, and sharing the screen. It opens without leaving the home screen, and the call goes on when you go back. The Dcord app itself is hidden from the list while it is inside.
 
 ### Share logs, if you want to help
 
-There is one PS4 to test on. If you want to contribute, turn on **Settings → Privacy → Share logs** in Dcord. **It is off unless you turn it on**, and `BetterOrbita` without Dcord sends nothing at all.
+There is one PS4 to test on. If you want to contribute, turn on **Settings → Privacy → Share logs** in Dcord. **It is off unless you turn it on**, and `Prospery Launcher` without Dcord sends nothing at all.
 
 - **Once a day it sends** firmware, PS4 or Pro, how fast things are drawn, memory, errors, and the codes of the games that were started (like CUSA00419).
 - **It does not send** messages, names, anything about the account, Discord's numbers for people and channels, or IP addresses.
@@ -74,12 +74,12 @@ This started from Orbita's code of 24 December 2026, before its version 2.20: it
 
 ## Credits
 
-- **[kiabi-design](https://github.com/kiabi-design)** made [Orbita](https://github.com/kiabi-design/Ps5-ui-): the launcher itself, its design, folders, trophies, patch menu, the PS button's service, the open-after-boot payload (`ps4/autostart.c`, `ps4/autorun.h`, `ps4/hen_ini.h`, GPL-3.0), the Library page (`ps4/library.h`, `ps4/library_icon.h`, `ps4/rtl.h`, GPL-3.0), and the picture on the icon. All of BetterOrbita stands on that work.
+- **[kiabi-design](https://github.com/kiabi-design)** made [Orbita](https://github.com/kiabi-design/Ps5-ui-): the launcher itself, its design, folders, trophies, patch menu, the PS button's service, the open-after-boot payload (`ps4/autostart.c`, `ps4/autorun.h`, `ps4/hen_ini.h`, GPL-3.0), the Library page (`ps4/library.h`, `ps4/library_icon.h`, `ps4/rtl.h`, GPL-3.0), and the picture on the icon. All of Prospery Launcher stands on that work.
 - **[abhi245y](https://github.com/abhi245y)** made [dcord](https://github.com/abhi245y/dcord), the PS5 client that Dcord PS4 is a port of.
 - [Itemzflow](https://github.com/LightningMods/Itemzflow) by LightningMods: `jb.prx`, which came with Orbita.
 - [OpenOrbis](https://github.com/OpenOrbis/OpenOrbis-PS4-Toolchain), [GoldHEN](https://github.com/GoldHEN/GoldHEN), [stb](https://github.com/nothings/stb) and [SQLite](https://www.sqlite.org/).
 
-BetterOrbita is a fork of its own: kiabi-design has not reviewed or approved it. If something here is broken, please [say so here](../../issues), not to them.
+Prospery Launcher is a fork of its own: kiabi-design has not reviewed or approved it. If something here is broken, please [say so here](../../issues), not to them.
 
 ## Build
 
@@ -95,4 +95,4 @@ SQLITE=<...> DCORD=../dcord-ps4 bash ps4/build-mac.sh                   # ps4/bu
 
 ## Licence
 
-[GPL-3.0](LICENSE), like the original. In `BetterOrbita+Dcord`, the part from Dcord PS4 is AGPL-3.0-or-later. Its source is attached to each [release](../../releases), in the version that is inside; the project is [here](https://github.com/Bib5/dcord-ps4). Not affiliated with Sony or Discord.
+[GPL-3.0](LICENSE), like the original. In `Prospery Launcher+Dcord`, the part from Dcord PS4 is AGPL-3.0-or-later. Its source is attached to each [release](../../releases), in the version that is inside; the project is [here](https://github.com/Bib5/dcord-ps4). Not affiliated with Sony or Discord.

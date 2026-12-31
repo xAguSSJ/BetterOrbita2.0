@@ -168,7 +168,7 @@ static const char *setRedirect(bool on) {
         notify(tr("Daemon start error", "Ошибка запуска службы"), r);
         return tr("The main menu pin did not start", "Фиксация главного меню не запустилась");
     }
-    return tr("Main menu pinned: the PS button opens BetterOrbita", "Главное меню зафиксировано: кнопка PS открывает BetterOrbita");
+    return tr("Main menu pinned: the PS button opens Prospery Launcher", "Главное меню зафиксировано: кнопка PS открывает Prospery Launcher");
 }
 static bool daemonAlive() {
     FILE *f = fopen(BEAT, "r");

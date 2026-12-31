@@ -95,7 +95,7 @@ static void loadTrophies(Details &d, const ui::Game &g, int user) {
 static Details loadDetails(const ui::Game &g, int user) {
     Details d;
     if (g.id == DCORD_ID) {
-        d.info = {{tr("Title ID", "ID игры"), "-"}, {tr("Version", "Версия"), discord::version()}, {tr("Size", "Размер"), tr("part of BetterOrbita", "часть BetterOrbita")},
+        d.info = {{tr("Title ID", "ID игры"), "-"}, {tr("Version", "Версия"), discord::version()}, {tr("Size", "Размер"), tr("part of Prospery Launcher", "часть Prospery Launcher")},
                   {"PS4", "github.com/Bib5/dcord-ps4"}, {tr("Made from", "Основано на"), "dcord, abhi245y"}, {tr("License", "Лицензия"), "AGPL-3.0"}};
         return d;
     }

@@ -1,7 +1,7 @@
-// Dcord, a Discord client for the PS4 (https://github.com/Bib5/dcord-ps4), as an add-on of BetterOrbita: a tile in Media
+// Dcord, a Discord client for the PS4 (https://github.com/Bib5/dcord-ps4), as an add-on of Prospery Launcher: a tile in Media
 // that opens at once. The console closes the app it has open when Orbita comes to the front, so Dcord as an app
 // of its own ends, and the call with it, whenever PS is pressed; here it stays and the call goes on.
-// Only in the package "BetterOrbita + Dcord" (build-mac.sh with DCORD=...); without it the tile is not there.
+// Only in the package "Prospery Launcher + Dcord" (build-mac.sh with DCORD=...); without it the tile is not there.
 #pragma once
 #include "games.h"
 #define DCORD_ID "DCORD-APP" // nine characters, like the others, and no title can have it
@@ -32,7 +32,7 @@ static void add(std::vector<ui::Game> &all) { // first in Media until something 
 static void show(int video, int pad, int user) {
     dcord::Host host;
     host.video = video, host.first_picture = 4, host.pad = pad, host.user = user; // Orbita's own pictures are 0 and 1
-    host.assets = DCORD_FILES "assets", host.name = "BetterOrbita";
+    host.assets = DCORD_FILES "assets", host.name = "Prospery Launcher";
     dcord::show(host);
 }
 static std::string version() { return DCORD_VERSION; }
@@ -44,8 +44,8 @@ static std::string version() { return ""; }
 // The line under its name.
 static std::string line() {
     const dcord::Now n = dcord::now();
-    if (n.failed) return tr("It stopped. Restart BetterOrbita to open it again", "Остановлено. Перезапустите BetterOrbita");
-    if (!n.started) return tr("Discord, without leaving BetterOrbita", "Discord, не выходя из BetterOrbita");
+    if (n.failed) return tr("It stopped. Restart Prospery Launcher to open it again", "Остановлено. Перезапустите Prospery Launcher");
+    if (!n.started) return tr("Discord, without leaving Prospery Launcher", "Discord, не выходя из Prospery Launcher");
     std::string s = n.call ? tr("In a call", "В звонке") : tr("Connected", "Подключено");
     if (n.unread > 0) s += "   " + std::to_string(n.unread) + tr(" unread", " непрочитанных");
     return s;

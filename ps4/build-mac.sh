@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The same package as build.sh makes, on a Mac: OpenOrbis' macOS tools (they need Rosetta) and Homebrew's llvm@18.
 # Usage: SQLITE=<folder with sqlite3.c> [OO_PS4_TOOLCHAIN=~/.local/openorbis] [APP_VERSION=2.50] bash ps4/build-mac.sh
-# With DCORD=<folder of dcord-ps4, after its "make inside">: BetterOrbita + Dcord. Same title, so one replaces the other.
+# With DCORD=<folder of dcord-ps4, after its "make inside">: Prospery Launcher + Dcord. Same title, so one replaces the other.
 set -euo pipefail
 T="${OO_PS4_TOOLCHAIN:-$HOME/.local/openorbis}"; L="${LLVM:-/opt/homebrew/opt/llvm@18/bin}"; LD="${LD_LLD:-$(command -v ld.lld || echo /opt/homebrew/bin/ld.lld)}"
 [ -x "$L/ld.lld" ] && LD="$L/ld.lld"
@@ -63,7 +63,7 @@ sfo() { "$BIN/PkgTool.Core" sfo_setentry sce_sys/param.sfo "$1" --type "$2" --ma
 "$BIN/PkgTool.Core" sfo_new sce_sys/param.sfo
 sfo APP_TYPE Integer 4 0; sfo ATTRIBUTE Integer 4 18; sfo DOWNLOAD_DATA_SIZE Integer 4 0; sfo SYSTEM_VER Integer 4 0
 sfo APP_VER Utf8 8 "$VER"; sfo VERSION Utf8 8 "$VER"; sfo CATEGORY Utf8 4 gde; sfo CONTENT_ID Utf8 48 "$CID"
-sfo TITLE_ID Utf8 12 "$TID"; sfo TITLE Utf8 128 "BetterOrbita${DCORD:+ + Dcord}"; sfo TITLE_08 Utf8 128 "BetterOrbita${DCORD:+ + Dcord}"
+sfo TITLE_ID Utf8 12 "$TID"; sfo TITLE Utf8 128 "Prospery Launcher${DCORD:+ + Dcord}"; sfo TITLE_08 Utf8 128 "Prospery Launcher${DCORD:+ + Dcord}"
 "$BIN/create-gp4" -out ../pkg.gp4 --content-id="$CID" --files "$(find eboot.bin sce_sys sce_module assets daemon payload Media $([ -d dcord ] && echo dcord) -type f | tr '\n' ' ')"
 mv ../pkg.gp4 .
 sed -i '' 's,<rootdir>,<rootdir><dir targ_name="daemon" /><dir targ_name="payload" /><dir targ_name="Media" />,;s,<dir targ_name="assets">,&<dir targ_name="buttons" /><dir targ_name="trophies" /><dir targ_name="sounds" />,' pkg.gp4

@@ -21,6 +21,7 @@
 #include "intro.h"
 #include "clock.h"
 #include "update.h"
+#include "settings.h"
 
 std::stringstream debugLogStream; // used by the SDK graphics code
 
@@ -31,7 +32,7 @@ static void die(const char *msg) {
 
 // menu actions
 enum Act { CANCEL, CLOSE_APP, INFO, RENAME, DELETE, DELETE_YES, NEW_FOLDER, PICK, RENAME_FOLDER, DELETE_FOLDER, DELETE_FOLDER_YES,
-           TAKE_OUT, PATCHES, REDIRECT, PS4_SETTINGS, REST, OFF, RESTART, SOUND, MUSIC, PS4_HOME, MOVE_TAB, TO_TAB, TO_FOUND = TO_TAB + TABS, AUTOSTART, LOOK, LOOK_AT };
+           TAKE_OUT, PATCHES, REST, OFF, RESTART, PS4_HOME, MOVE_TAB, TO_TAB, TO_FOUND = TO_TAB + TABS };
 // Titles that may be removed by writing them to this file (over FTP), a line each: the ones a new version of which was
 // just copied. Nothing else can be, so the file is no way to lose a game.
 #define REMOVE "/data/orbita/remove"
@@ -122,7 +123,8 @@ int main() {
     std::string status = !root ? tr("Jailbreak failed: enable GoldHEN and restart the app",
                                     "Нет доступа: включите GoldHEN и перезапустите приложение")
                                : "";
-    int page = 0; // 0 home, 1 information, 2 trophies, 3 all games, 4 one game from that list
+    int page = 0; // 0 home, 1 information, 2 trophies, 3 all games, 4 one game from that list, 5 the library, 6 a title of it, 7 settings, 8 Customize
+    int setItem = 0, setTop = 0; // the settings page: the row in focus, and the first row shown
     int libRow = 0, libTop = 0;
     Details libDetails;
     ui::Game libGame = {"", "", "", 0};
@@ -157,7 +159,8 @@ int main() {
     int pickFolder = -1, pickRow = 0, pickTop = 0;
     if (root) ensurePin(); // on by default; the daemon does not survive a reboot
     redirect = root && access(FLAG, F_OK) == 0;
-    bool autostart = root && access(AUTOSTART_OFF, F_OK) != 0; // open BetterOrbita when the HEN has loaded
+    bool autostart = root && access(AUTOSTART_OFF, F_OK) != 0; // open the launcher when the HEN has loaded
+    auto settingsState = [&] { return settings::State{redirect, autostart, sfx::enabled, music::wanted, updateInfo}; };
     auto setUpAutostart = [&] {
         bool fresh = false;
         if (!installAutostart(fresh))
@@ -395,6 +398,46 @@ int main() {
                 if (down) dirty = 2;
                 down = 0;
             }
+            if (page == 7 || page == 8) { // the settings, and Customize inside them: a list, as the PS5's
+                const std::vector<settings::Row> list = page == 7 ? settings::launcher(settingsState()) : settings::customize();
+                const int n = list.size();
+                if ((down & ORBIS_PAD_BUTTON_UP) && setItem > 0) setItem--, dirty = 2;
+                if ((down & ORBIS_PAD_BUTTON_DOWN) && setItem + 1 < n) setItem++, dirty = 2;
+                if (setItem < setTop) setTop = setItem;
+                if (setItem >= setTop + settings::VISIBLE) setTop = setItem - settings::VISIBLE + 1;
+                if (down & ORBIS_PAD_BUTTON_CIRCLE) { // Customize goes back to the settings, and they to the home screen
+                    page = page == 8 ? 7 : 0;
+                    setItem = page == 7 ? 1 : 0, setTop = 0, dirty = 2;
+                } else if ((down & ORBIS_PAD_BUTTON_CROSS) && setItem < n) {
+                    const int kind = list[setItem].kind;
+                    dirty = 2;
+                    if (kind == settings::CUSTOMIZE) page = 8, setItem = setTop = 0;
+                    else if (kind == settings::OWN) openSettings(user);
+                    else if (kind == settings::AUTOSTART) {
+                        autostart = !autostart;
+                        if (autostart) unlink(AUTOSTART_OFF), setUpAutostart();
+                        else writeText(AUTOSTART_OFF, "off\n");
+                        autostart = access(AUTOSTART_OFF, F_OK) != 0;
+                    } else if (kind == settings::REDIRECT) {
+                        const bool wanted = !redirect;
+                        const char *result = setRedirect(wanted);
+                        redirect = access(FLAG, F_OK) == 0;
+                        if (redirect != wanted) notify(result);
+                    } else if (kind == settings::SOUND) {
+                        sfx::setEnabled(!sfx::enabled);
+                        sfx::play(sfx::PROMPT_ENTER);
+                    } else if (kind == settings::MUSIC) sfx::setMusic(!music::wanted);
+                    else if (kind >= settings::LOOK_AT) { // a choice of Customize: the next value, at once; the wallpaper is made again
+                        const int k = kind - settings::LOOK_AT;
+                        if (!look::choose(k, 1)) notify(tr("Could not save", "Не удалось сохранить"));
+                        changed = true;
+                        if (k == look::ORDER) look::arrange(all), rebuild(games.empty() ? "" : games[sel].id);
+                        status = k == look::BACKGROUND && look::now[k] == look::OWN && look::ownPicture().empty()
+                                     ? tr("Put your picture in /data/orbita, as wallpaper.png or wallpaper.jpg", "Положите картинку в /data/orbita: wallpaper.png или wallpaper.jpg") : "";
+                    }
+                }
+                down = 0;
+            }
             if (page == 3) { // every game with trophies
                 int n = totals.sets.size();
                 if ((down & ORBIS_PAD_BUTTON_UP) && libRow > 0) libRow--, dirty = 2;
@@ -428,7 +471,6 @@ int main() {
                 if (down & ORBIS_PAD_BUTTON_CROSS) {
                     Act pick = rows[item].second;
                     sfx::play(sfx::PROMPT_ENTER); // at once: some actions open the keyboard
-                    const int chosenRow = item;
                     item = -1, dirty = 2;
                     int t = -1, dir = -1; // the tile and folder the menu belongs to
                     for (int i = 0; i < (int)games.size(); i++)
@@ -444,59 +486,14 @@ int main() {
                     if (pick == REST) power(POWER_REST);
                     else if (pick == OFF) power(POWER_OFF);
                     else if (pick == RESTART) power(POWER_RESTART);
-                    else if (pick == PS4_SETTINGS) openSettings(user);
                     else if (pick == PS4_HOME) {
                         // Without the flag the service behind the PS button ends, so the console's own menu stays;
-                        // the next start of BetterOrbita brings it back. Nothing is written to /system.
+                        // the next start of Prospery Launcher brings it back. Nothing is written to /system.
                         unlink(FLAG);
                         sceKernelUsleep(300000);
                         leave();
                     }
-                    else if (pick == MUSIC) {
-                        sfx::setMusic(!music::wanted);
-                        rows[2].first = music::wanted ? tr("Music: On", "Музыка: вкл") : tr("Music: Off", "Музыка: выкл");
-                        item = chosenRow;
-                    }
-                    else if (pick == AUTOSTART) {
-                        autostart = !autostart;
-                        if (autostart) unlink(AUTOSTART_OFF), setUpAutostart();
-                        else writeText(AUTOSTART_OFF, "off\n");
-                        autostart = access(AUTOSTART_OFF, F_OK) != 0;
-                        rows[3].first = autostart ? tr("Open after boot: On", "Открывать после загрузки: вкл")
-                                                  : tr("Open after boot: Off", "Открывать после загрузки: выкл");
-                        item = chosenRow;
-                    }
-                    else if (pick == LOOK || pick >= LOOK_AT) { // X goes on to the next value, at once, behind the menu
-                        const int k = pick - LOOK_AT;
-                        if (pick == LOOK) {
-                            rows.clear();
-                            for (int i = 0; i < look::COUNT; i++) rows.push_back({look::line(i), (Act)(LOOK_AT + i)});
-                            rows.push_back({tr("Close", "Закрыть"), CANCEL});
-                            item = 0, menuNumber++;
-                        } else {
-                            if (!look::choose(k, 1)) notify(tr("Could not save", "Не удалось сохранить"));
-                            rows[chosenRow].first = look::line(k), item = chosenRow;
-                            changed = true;
-                            if (k == look::ORDER) look::arrange(all), rebuild(games.empty() ? "" : games[sel].id);
-                            status = k == look::BACKGROUND && look::now[k] == look::OWN && look::ownPicture().empty()
-                                         ? tr("Put your picture in /data/orbita, as wallpaper.png or wallpaper.jpg", "Положите картинку в /data/orbita: wallpaper.png или wallpaper.jpg") : "";
-                        }
-                    }
-                    else if (pick == SOUND) {
-                        sfx::setEnabled(!sfx::enabled);
-                        rows[1].first = sfx::enabled ? tr("Sounds: On", "Звуки: вкл") : tr("Sounds: Off", "Звуки: выкл");
-                        item = chosenRow;
-                        sfx::play(sfx::PROMPT_ENTER);
-                    }
-                    else if (pick == REDIRECT) {
-                        bool wanted = !redirect;
-                        const char *result = setRedirect(wanted);
-                        redirect = access(FLAG, F_OK) == 0;
-                        if (redirect != wanted) notify(result);
-                        rows[0].first = redirect ? tr("Pin main menu: On", "Зафиксировать главное меню: вкл")
-                                                 : tr("Pin main menu: Off", "Зафиксировать главное меню: выкл");
-                        item = chosenRow;
-                    } else if (pick == NEW_FOLDER) {
+                    else if (pick == NEW_FOLDER) {
                         std::string name = cleanName(keyboard(user, tr("Folder name", "Название папки"), present));
                         prev = ~0u; // ignore buttons still held from the keyboard
                         if (!name.empty()) {
@@ -529,7 +526,7 @@ int main() {
                         rows.clear();
                         for (int i = 0; i < TABS; i++)
                             if (i != placeOf(target)) rows.push_back({std::string(tr("To ", "В раздел ")) + tabName(i), (Act)(TO_TAB + i)});
-                        if (places.count(target)) rows.push_back({tr("Where BetterOrbita put it", "Куда поместила BetterOrbita"), TO_FOUND});
+                        if (places.count(target)) rows.push_back({tr("Where Prospery Launcher put it", "Куда поместил Prospery Launcher"), TO_FOUND});
                         rows.push_back({tr("Cancel", "Отмена"), CANCEL});
                         item = 0, menuNumber++;
                     } else if (hasTitle && pick >= TO_TAB && pick <= TO_FOUND) {
@@ -638,19 +635,8 @@ int main() {
                 openSettings(user, "pssettings:play?mode=settings&function=nexhen_toolbox");
             else if (cross && focus == 4) // GoldHEN's own page, as in Orbita's source
                 openSettings(user, "pssettings:play?mode=settings&function=goldhen_menu");
-            else if (cross && focus == 5) // this app's own settings
-                rows = {{redirect ? tr("Pin main menu: On", "Зафиксировать главное меню: вкл")
-                          : tr("Pin main menu: Off", "Зафиксировать главное меню: выкл"), REDIRECT},
-                        {sfx::enabled ? tr("Sounds: On", "Звуки: вкл") : tr("Sounds: Off", "Звуки: выкл"), SOUND},
-                        {music::wanted ? tr("Music: On", "Музыка: вкл") : tr("Music: Off", "Музыка: выкл"), MUSIC},
-                        {autostart ? tr("Open after boot: On", "Открывать после загрузки: вкл")
-                                   : tr("Open after boot: Off", "Открывать после загрузки: выкл"), AUTOSTART},
-                        {tr("Customize", "Оформление"), LOOK},
-                        {tr("PS4 settings", "Настройки PS4"), PS4_SETTINGS},
-                        {std::string("BetterOrbita ") + APP_VERSION + (updateInfo.empty() ? "" : ": " + updateInfo), CANCEL},
-                        {tr("Based on Orbita by kiabi-design", "На основе Orbita от kiabi-design"), CANCEL},
-                        {tr("Close", "Закрыть"), CANCEL}},
-                item = 0, menuNumber++, powerMenu = true, dirty = 2;
+            else if (cross && focus == 5) // this app's own settings: a page, as the PS5's
+                page = 7, setItem = 0, setTop = 0, dirty = 2;
             else if (cross && focus == 6)
                 rows = {{tr("Rest mode", "Режим покоя"), REST}, {tr("Turn off", "Выключить"), OFF},
                         {tr("Restart", "Перезагрузить"), RESTART}, {tr("Go to the PS4 home menu", "Выйти в меню PS4"), PS4_HOME},
@@ -865,7 +851,7 @@ int main() {
                 status = std::string(tr("Update available: version ", "Доступно обновление: версия ")) + update.latest +
                          "  (github.com/" UPDATE_REPO "/releases)";
                 if (firstTimeToday(update.latest, ui::clockDate))
-                    notify((std::string(tr("A new version of BetterOrbita is available: ", "Доступна новая версия BetterOrbita: ")) + update.latest).c_str());
+                    notify((std::string(tr("A new version of Prospery Launcher is available: ", "Доступна новая версия Prospery Launcher: ")) + update.latest).c_str());
             } else updateInfo = tr("latest version", "последняя версия");
             update.state = 0, dirty = 2;
         }
@@ -948,6 +934,9 @@ int main() {
         if (picking)
             drawPicker(fb, face, base, folders[pickFolder].name, all, placeOf, folders, pickFolder, chosen, pickRow, pickTop);
         else if (patching) drawPatches(fb, face, base, patchGame, patchVersion, patches, patchRow, patchError);
+        else if (page == 7 || page == 8)
+            settings::draw(fb, face, base, page == 7 ? tr("Settings", "Настройки") : tr("Customize", "Оформление"),
+                           page == 7 ? settings::launcher(settingsState()) : settings::customize(), setItem, setTop);
         else if (page == 5) lib.draw(fb, face, base, all, apps, running, status);
         else if (page == 6) drawDetails(fb, face, base, libGame, libDetails, scroll, 1); // information of a title in the library
         else if (page == 3) drawLibrary(fb, face, base, totals, all, libRow, libTop);

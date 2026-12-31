@@ -1,4 +1,4 @@
-// The word on the icon: "ORBITA" gives way to "BetterOrbita"; the picture above it stays kiabi-design's.
+// The word on the icon: "ORBITA" gives way to "Prospery Launcher"; the picture above it stays kiabi-design's.
 // c++ -std=c++17 -O2 -Iinclude -Itools/preview tools/icon.cpp -o icon && ./icon <in.png> <bold font.ttf> <out.png>
 #define STB_IMAGE_IMPLEMENTATION
 #define STB_IMAGE_WRITE_IMPLEMENTATION
@@ -14,11 +14,12 @@ int main(int, char **argv) {
     int w, h, n;
     unsigned char *p = stbi_load(argv[1], &w, &h, &n, 3);
     if (!p || w != 512 || h != 512) return 1;
+    const int left = 36, right = 476; // where the word stands
     for (int y = 368; y < 452; y++) // the old word goes: the sky from its left to its right, and no edge above it
-        for (int x = 100; x < 412; x++)
+        for (int x = left; x < right; x++)
             for (int c = 0; c < 3; c++) {
                 auto side = [&](int from) { int s = 0; for (int k = 0; k < 9; k++) s += p[(y * w + from + k) * 3 + c]; return s / 9.f; };
-                const float a = side(90), b = side(413), t = (x - 100) / 312.f, in = y < 388 ? (y - 368) / 20.f : 1;
+                const float a = side(left - 12), b = side(right + 1), t = (x - left) / float(right - left), in = y < 388 ? (y - 368) / 20.f : 1;
                 unsigned char &q = p[(y * w + x) * 3 + c];
                 q = (unsigned char)(q + (a + (b - a) * t - q) * in + .5f);
             }
@@ -26,10 +27,12 @@ int main(int, char **argv) {
     std::vector<unsigned char> file((std::istreambuf_iterator<char>(in)), {});
     stbtt_fontinfo f;
     if (!stbtt_InitFont(&f, file.data(), stbtt_GetFontOffsetForIndex(file.data(), 0))) return 1;
-    const char *word = "BetterOrbita";
-    const float s = stbtt_ScaleForPixelHeight(&f, 86);
-    auto wide = [&] { float x = 0; for (const char *c = word; *c; c++) { int a, l; stbtt_GetCodepointHMetrics(&f, *c, &a, &l), x += (a + stbtt_GetCodepointKernAdvance(&f, *c, c[1])) * s; } return x; };
-    float x = (w - wide()) / 2;
+    const char *word = "Prospery Launcher";
+    auto wide = [&](float sc) { float x = 0; for (const char *c = word; *c; c++) { int a, l; stbtt_GetCodepointHMetrics(&f, *c, &a, &l), x += (a + stbtt_GetCodepointKernAdvance(&f, *c, c[1])) * sc; } return x; };
+    float px = 86; // the height of the word; smaller when the word would not fit the band
+    if (wide(stbtt_ScaleForPixelHeight(&f, px)) > right - left - 16) px *= (right - left - 16) / wide(stbtt_ScaleForPixelHeight(&f, px));
+    const float s = stbtt_ScaleForPixelHeight(&f, px);
+    float x = (w - wide(s)) / 2;
     for (const char *c = word; *c; c++) {
         int a, l, gw, gh, ox, oy;
         const float at = x - (int)x;
