@@ -22,6 +22,7 @@
 #include "clock.h"
 #include "update.h"
 #include "settings.h"
+#include "quickbar.h"
 
 std::stringstream debugLogStream; // used by the SDK graphics code
 
@@ -123,8 +124,9 @@ int main() {
     std::string status = !root ? tr("Jailbreak failed: enable GoldHEN and restart the app",
                                     "Нет доступа: включите GoldHEN и перезапустите приложение")
                                : "";
-    int page = 0; // 0 home, 1 information, 2 trophies, 3 all games, 4 one game from that list, 5 the library, 6 a title of it, 7 settings, 8 Customize
+    int page = 0; // 0 home, 1 information, 2 trophies, 3 all games, 4 one game from that list, 5 the library, 6 a title of it, 7 settings, 8 Customize, 9 notifications
     int setItem = 0, setTop = 0; // the settings page: the row in focus, and the first row shown
+    quick::Bar quickBar;         // the bottom bar, opened with the triangle
     int libRow = 0, libTop = 0;
     Details libDetails;
     ui::Game libGame = {"", "", "", 0};
@@ -269,6 +271,29 @@ int main() {
     rebuild(exploreId); // Explorar is the one selected when the launcher starts
     unsigned prev = 0;
     sceSystemServiceHideSplashScreen();
+    // What the bottom bar's icon in focus does, as the PS4's: GoldHEN's page (the HEN may have loaded since the start),
+    // the notifications, the trophies. The social one opens its own menu instead, which the bar handles.
+    auto quickAct = [&] {
+        switch (quickBar.sel) {
+        case quick::GOLDHEN: {
+            const char *now = activeHen();
+            if (strcmp(now, hen)) hen = now, free((void *)ui::logo), ui::logo = henLogo(hen);
+            if (!strcmp(hen, "nexHEN")) // page name from nexHEN's source
+                openSettings(user, "pssettings:play?mode=settings&function=nexhen_toolbox");
+            else // GoldHEN's own page, as in Orbita's source
+                openSettings(user, "pssettings:play?mode=settings&function=goldhen_menu");
+            break;
+        }
+        case quick::BELL: page = 9, setItem = setTop = 0; break;
+        case quick::TROPHY:
+            if (totalsReady) page = 3, libRow = libTop = 0;
+            else { // the trophies are read first: the widgets do the same
+                if (totalsLoader.state == 0) totalsLoader.request(user, all);
+                status = tr("Loading the trophies", "Загружаем трофеи");
+            }
+            break;
+        }
+    };
     // spring animation, independent of the frame rate
     uint64_t last = sceKernelGetProcessTime(), moved = last;
     for (;;) {
@@ -322,6 +347,32 @@ int main() {
             else if (held && sceKernelGetProcessTime() >= repeat) down |= held, repeat = sceKernelGetProcessTime() + 100000;
             if (!leaving.empty()) down = 0; // a game is starting
             const unsigned pressed = down;
+            // The bottom bar (triangle): the launcher's own menu, as the PS4's. Once it is open it takes the buttons.
+            if (quickBar.open) {
+                if (down & ORBIS_PAD_BUTTON_TRIANGLE) quickBar.open = quickBar.social = false, dirty = 2, sfx::play(sfx::PROMPT_BACK);
+                else if (quickBar.social) { // its menu: friends, groups and events
+                    if ((down & ORBIS_PAD_BUTTON_UP) && quickBar.row > 0) quickBar.row--, dirty = 2, sfx::play(sfx::NAV);
+                    if ((down & ORBIS_PAD_BUTTON_DOWN) && quickBar.row + 1 < quick::POPUP_ROWS) quickBar.row++, dirty = 2, sfx::play(sfx::NAV);
+                    if (down & ORBIS_PAD_BUTTON_CIRCLE) quickBar.social = false, dirty = 2, sfx::play(sfx::PROMPT_BACK);
+                    else if (down & ORBIS_PAD_BUTTON_CROSS) { // not built yet: the menu says so and the bar closes
+                        quickBar.open = quickBar.social = false, dirty = 2, sfx::play(sfx::PROMPT_BACK);
+                        status = tr("Not available yet", "Пока недоступно");
+                    }
+                } else {
+                    if ((down & ORBIS_PAD_BUTTON_LEFT) && quickBar.sel > 0) quickBar.sel--, dirty = 2, sfx::play(sfx::NAV);
+                    if ((down & ORBIS_PAD_BUTTON_RIGHT) && quickBar.sel + 1 < quick::ITEMS) quickBar.sel++, dirty = 2, sfx::play(sfx::NAV);
+                    if (down & ORBIS_PAD_BUTTON_CIRCLE) quickBar.open = false, dirty = 2, sfx::play(sfx::PROMPT_BACK);
+                    else if (down & ORBIS_PAD_BUTTON_CROSS) {
+                        dirty = 2, sfx::play(sfx::ENTER);
+                        if (quickBar.sel == quick::SOCIAL) quickBar.social = true, quickBar.row = 0;
+                        else quickBar.open = false, quickAct();
+                    }
+                }
+                down = 0;
+            } else if ((down & ORBIS_PAD_BUTTON_TRIANGLE) && item < 0 && !picking && !patching && leaving.empty()) {
+                quickBar.open = true, quickBar.sel = 0, quickBar.social = false, dirty = 2, sfx::play(sfx::PROMPT);
+                down = 0;
+            }
             if (down & ORBIS_PAD_BUTTON_CROSS) ui::focus.press();
             if (down & (ORBIS_PAD_BUTTON_LEFT | ORBIS_PAD_BUTTON_RIGHT)) ui::focus.way(down & ORBIS_PAD_BUTTON_LEFT ? -1 : 1, 0);
             else if (down) ui::focus.way(0, down & ORBIS_PAD_BUTTON_UP ? -1 : 1);
@@ -436,6 +487,15 @@ int main() {
                                      ? tr("Put your picture in /data/orbita, as wallpaper.png or wallpaper.jpg", "Положите картинку в /data/orbita: wallpaper.png или wallpaper.jpg") : "";
                     }
                 }
+                down = 0;
+            }
+            if (page == 9) { // notifications: a list; circle goes back to the home screen
+                const int n = quick::notifications().size();
+                if ((down & ORBIS_PAD_BUTTON_UP) && setItem > 0) setItem--, dirty = 2;
+                if ((down & ORBIS_PAD_BUTTON_DOWN) && setItem + 1 < n) setItem++, dirty = 2;
+                if (setItem < setTop) setTop = setItem;
+                if (setItem >= setTop + settings::VISIBLE) setTop = setItem - settings::VISIBLE + 1;
+                if (down & ORBIS_PAD_BUTTON_CIRCLE) page = 0, dirty = 2;
                 down = 0;
             }
             if (page == 3) { // every game with trophies
@@ -596,7 +656,7 @@ int main() {
                 int at = 0;
                 while (ui::TOP_BAR[at] != focus) at++;
                 if (left && at > (opened >= 0 ? TABS : 0)) at--;
-                if (right && at < 5) at++;
+                if (right && at < 4) at++; // the last button, power
                 focus = ui::TOP_BAR[at];
                 if (dn) focus = 0;
                 if (cross && at < TABS) {
@@ -607,7 +667,7 @@ int main() {
             } else if (focus == 0) { // row of tiles
                 if (left && sel > 0) sel--, dirty = 2;
                 if (right && sel + 1 < (int)games.size()) sel++, dirty = 2;
-                if (up) focus = opened >= 0 ? 4 : ui::tabFocus(tab);
+                if (up) focus = opened >= 0 ? 5 : ui::tabFocus(tab);
                 else if (dn && !games.empty()) focus = 8;
             } else if (focus == 8 || focus == 1) { // Play and "..."
                 if (left) focus = 8;
@@ -627,15 +687,7 @@ int main() {
             }
             if (focus != was) dirty = 2;
             if (focus == 11 && was != 11 && totalsLoader.state == 0) totalsLoader.request(user, all); // fresh numbers
-            if (cross && focus == 4) { // a HEN may have been loaded since the start
-                const char *now = activeHen();
-                if (strcmp(now, hen)) hen = now, free((void *)ui::logo), ui::logo = henLogo(hen), dirty = 2;
-            }
-            if (cross && focus == 4 && !strcmp(hen, "nexHEN")) // page name from nexHEN's source
-                openSettings(user, "pssettings:play?mode=settings&function=nexhen_toolbox");
-            else if (cross && focus == 4) // GoldHEN's own page, as in Orbita's source
-                openSettings(user, "pssettings:play?mode=settings&function=goldhen_menu");
-            else if (cross && focus == 5) // this app's own settings: a page, as the PS5's
+            if (cross && focus == 5) // this app's own settings: a page, as the PS5's
                 page = 7, setItem = 0, setTop = 0, dirty = 2;
             else if (cross && focus == 6)
                 rows = {{tr("Rest mode", "Режим покоя"), REST}, {tr("Turn off", "Выключить"), OFF},
@@ -695,7 +747,7 @@ int main() {
             else if (screen != wasScreen) sfx::play(screen > wasScreen ? sfx::ENTER : sfx::BACK);
             else if (opened != wasFolder) sfx::play(opened >= 0 ? sfx::ENTER : sfx::BACK);
             else if ((focus == 11) != (wasFocus == 11)) sfx::play(focus == 11 ? sfx::WIDGETS_ON : sfx::WIDGETS_OFF);
-            else if (ok && (picking || patching || focus == 4 || ((focus == 0 || focus == 8) && !games.empty()))) sfx::play(sfx::ENTER);
+            else if (ok && (picking || patching || ((focus == 0 || focus == 8) && !games.empty()))) sfx::play(sfx::ENTER);
             else if (where() != wasAt) sfx::play(sfx::NAV);
         }
         // A game starts: the interface goes in 0.17 s, then its picture comes to its full light, then the game. Dcord
@@ -937,6 +989,7 @@ int main() {
         else if (page == 7 || page == 8)
             settings::draw(fb, face, base, page == 7 ? tr("Settings", "Настройки") : tr("Customize", "Оформление"),
                            page == 7 ? settings::launcher(settingsState()) : settings::customize(), setItem, setTop);
+        else if (page == 9) settings::draw(fb, face, base, tr("Notifications", "Уведомления"), quick::notifications(), setItem, setTop);
         else if (page == 5) lib.draw(fb, face, base, all, apps, running, status);
         else if (page == 6) drawDetails(fb, face, base, libGame, libDetails, scroll, 1); // information of a title in the library
         else if (page == 3) drawLibrary(fb, face, base, totals, all, libRow, libTop);
@@ -953,6 +1006,7 @@ int main() {
             eachRows(ui::H, [=](int y0, int y1) { for (int i = y0 * ui::W; i < y1 * ui::W; i++) fb[i] = ui::mix(fb[i], 0x04060c, 135); });
             ui::panel(fb, face, labels, item, menuX, menuY, menuNumber);
         }
+        if (quickBar.open) quick::draw(fb, face, quickBar); // over whatever is on the screen, the focus included
         ui::focus.take();
         }
         // The last picture goes to the screen. When only the focus lives, just what is around it does.

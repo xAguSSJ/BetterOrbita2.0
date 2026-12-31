@@ -557,17 +557,17 @@ static struct Motion {
     float bare = 0;  // 0..1, the game's picture has its full light
     float dark = 0;  // 0..1, or, without a picture, nothing is left on the screen
 } motion;
-static const int BUTTONS[3] = {1373, 1477, 1581}; // centres: HEN, settings, power
-// the order of the top bar, by the number of the focus: the tabs, then the buttons
-static const int TOP_BAR[6] = {2, 3, 7, 4, 5, 6};
+static const int BUTTONS[3] = {1373, 1477, 1581}; // centres: HEN (now in the bottom bar, not drawn here), settings, power
+// the order of the top bar, by the number of the focus: the tabs, then the buttons (the HEN's is in the bottom bar)
+static const int TOP_BAR[5] = {2, 3, 7, 5, 6};
 static int tabFocus(int tab) { return TOP_BAR[tab]; }
 static void roundButtons(uint32_t *fb, FT_Face f, int on, const char *hen, int up, int a) {
     if (a <= 0) return;
     const char *name[3] = {hen, tr("Settings", "Настройки"), tr("Power", "Питание")};
-    for (int i = 0; i < 3; i++) {
+    for (int i = 1; i < 3; i++) {
         const int x = BUTTONS[i];
         const float lit = heat[4 + i];
-        roundButton(fb, i, x, 64 - up, lit, a, i ? 0 : logo);
+        roundButton(fb, i, x, 64 - up, lit, a);
         if (on == 4 + i) focus.aim(HOME, 4 + i, x - 28.5f, 35.5f - up, 57, 57, 28.5f, Focus::FILLED, 4.6f);
         centered(fb, light(f), 22, x, 119 - up, name[i], WHITE, (int)(a * between(lit, 0.5f, 0.9f))); // above the tiles, clear of them
     }
