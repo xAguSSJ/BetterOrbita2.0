@@ -39,6 +39,15 @@ static const std::set<std::string> removable = {"DCPS00001", "DCPS00002"};
 typedef std::vector<std::pair<std::string, Act>> Menu;
 
 static bool isFolder(const std::string &id) { return !id.compare(0, 2, "F:"); }
+// A title has a picture of its own when its folder has one under a name Wallpaper::read looks for. The system apps, the
+// folders and the library have none: they show the PS5's video instead.
+static bool hasPicture(const ui::Game &g) {
+    const std::string where = look::folder(g);
+    if (where.empty() || isFolder(g.id) || systemApp(g.id)) return false;
+    for (const char *name : {"/pic1.png", "/pic0.png", "/pic1.jpg", ".png", ".jpg"})
+        if (access((where + name).c_str(), F_OK) == 0) return true;
+    return false;
+}
 static std::string cleanName(std::string s) { // names are stored one per line, tab separated
     for (auto &c : s)
         if (c == '\t' || c == '\n' || c == '\r') c = ' ';
@@ -70,6 +79,7 @@ int main() {
     sceCommonDialogInitialize();
     art::load("/app0/assets/trophies/"); // before the jailbreak changes what /app0 means
     sfx::start("/app0/assets/sounds/");
+    video::readPacks(); // the PS5's videos, before the jailbreak changes what /app0 means
     bool root = jailbreak();
     if (root) guard::start(), sfx::loadSetting(), look::load();
     // The console's own interface font. It is read where the console keeps it, never copied; the font of the
@@ -172,6 +182,8 @@ int main() {
     static Wallpaper wall;
     wall.out = screens[4];
     std::string loaded, soft;   // ids of the wallpaper on the screen, and of the small copy that stands in for it
+    static video::Player loopClip; // the PS5's 7 minute background: the system apps and the titles with no picture
+    bool videoShown = false;    // the background is that video now
     Picture plain;              // that wallpaper with all its light, for the start of the game
     int view = 0, menuNumber = 0;
     int stale = 2;              // how many of the two screens do not have the last picture
@@ -179,8 +191,8 @@ int main() {
     std::vector<ui::Area> litAt[2]; // where the focus was drawn, on each of the two
     uint64_t shownAt = 0;
     bool armed = false;         // X is down
-    intro::prepare();
-    ui::compose(base, look::now[look::BACKGROUND] == look::PICTURES ? ui::backdrop : 0);
+    loopClip.open(&video::loopPack, true); // runs from now on; the start has its own clip (intro.h)
+    ui::compose(base, 0);
     int sel = 0, frame = 0, dirty = 2;
     float pos = 0, speed = 0;
     std::vector<uint32_t *> folderIcons;
@@ -228,7 +240,7 @@ int main() {
         for (int i = 0; i < (int)games.size(); i++)
             if (games[i].id == keep) sel = i;
         pos = sel, speed = 0, shownId = "", dirty = 2;
-        if (games.empty()) turnFrom(0.33f), ui::compose(base, look::now[look::BACKGROUND] == look::PICTURES ? ui::backdrop : 0), loaded = soft = "";
+        if (games.empty()) turnFrom(0.33f), ui::compose(base, 0), loaded = soft = "";
         if (games.empty() && (focus == 1 || focus >= 8)) focus = 0;
         if (!games.empty() && counts[sel] >= 0 && (focus == 9 || focus == 10)) focus = 0;
     };
@@ -751,7 +763,24 @@ int main() {
                 if (FILE *out = fopen(REMOVE "d.txt", "a")) fprintf(out, "%s 0x%x\n", id.c_str(), (unsigned)r), fclose(out);
             }
         }
-        if (wall.state == 2 && melt >= 1 && leaving.empty()) {
+        // The PS5's video is the background of the system apps and of the titles with no picture of their own. Its frames go
+        // to the screen as they are, without the shade a picture gets; a new one comes each eighth of a second.
+        static std::string checkedId;      // the title whose picture was looked for last: its folder is not read every frame
+        static bool checkedPicture = false;
+        if (!games.empty() && games[sel].id != checkedId) checkedId = games[sel].id, checkedPicture = hasPicture(games[sel]);
+        const bool videoNow = look::now[look::BACKGROUND] == look::PICTURES && !games.empty() && !checkedPicture;
+        if (videoNow != videoShown) {
+            videoShown = videoNow;
+            loaded = soft = "", plain.reset(); // the picture that was asked for is not the one on the screen now
+            if (videoNow) {
+                loopClip.again();
+                if (melt >= 1) turnFrom(0.33f); // it melts in from what was on the screen
+                if (!loopClip.take(base)) ui::compose(base, 0);
+            }
+            dirty = 2;
+        }
+        if (videoShown && loopClip.take(base)) dirty = 2;
+        if (wall.state == 2 && melt >= 1 && leaving.empty() && !videoShown) {
             const bool full = wall.job == Wallpaper::FULL;
             if (!games.empty() && wall.id == look::picture(games[sel]) && loaded != wall.id) { // one picture melts into the other
                 turnFrom(full && soft == wall.id ? 0.2f : 0.33f);
@@ -760,8 +789,7 @@ int main() {
             }
             wall.state = 0;
         }
-        wall.sky = look::now[look::BACKGROUND] == look::PICTURES; // the titles with no picture of their own get the PS5's background
-        if (wall.state == 0 && !games.empty() && leaving.empty()) {
+        if (wall.state == 0 && !games.empty() && leaving.empty() && !videoShown) {
             const std::string id = look::picture(games[sel]), where = look::folder(games[sel]);
             const auto small = wall.small.find(id);
             if (loaded != id) { // the picture itself if it is there; else the small copy at once, and the picture when the row rests
@@ -868,11 +896,11 @@ int main() {
         if (loader.state == 0 && resting && !games.empty() && counts[sel] < 0 && !cache.count(games[sel].id))
             loader.request(games[sel], user);
         if (dcord::shown()) continue; // it has the screen from this moment: a picture of ours would wait for its turn for ever
-        if (intro::running()) { // the start: the PS5 background with its particles, while the apps load; no picture of the launcher yet
+        if (intro::running()) { // the start: the PS5's video, while the apps load; no picture of the launcher yet
             const bool more = intro::step(fb, dt, !games.empty());
             uint32_t *screen = (uint32_t *)scene->frameBuffers[scene->activeFrameBufferIdx];
             for (int i = 0; i < ui::W * ui::H; i++) screen[i] = fb[i] | 0x80000000;
-            if (!more) // the particles are gone: the launcher's screen melts in from this background
+            if (!more) // the start is over: the launcher's screen melts in from its last picture
                 memcpy(from, fb, (size_t)ui::W * ui::H * 4), melt = 0, meltTime = 0.6f, stale = 2, dirty = 2;
             present();
             continue;

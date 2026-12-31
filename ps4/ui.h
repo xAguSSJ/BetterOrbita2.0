@@ -539,7 +539,6 @@ static void paper(uint32_t *fb, const Paper &p, int dark) {
     });
 }
 static const uint32_t *logo = 0; // of the active HEN; without one the star is drawn
-static const uint32_t *backdrop = 0; // the PS5's background (intro.h): what a title with no picture of its own shows
 static std::string clockTime, clockDate; // the time stands in the top right corner
 // what the trophy card under Play shows; filled by cardText() in details.h
 static struct TrophyCard {
