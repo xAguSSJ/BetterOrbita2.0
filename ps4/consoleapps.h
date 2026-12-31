@@ -46,21 +46,26 @@ static sqlite3 *openAppDb() {
     return db;
 }
 
-// The NPXS titles of this user's home screen, with the name app.db gives each. isVisible is the console's own flag for
-// hiding a title from the home screen; it is used when this version of app.db has it.
-static std::vector<std::pair<std::string, std::string>> consoleTitles(int user) {
-    std::vector<std::pair<std::string, std::string>> out;
+// The NPXS titles of this user, with the name app.db gives each and whether app.db shows it on the home screen
+// (isVisible, when this version of app.db has it). The hidden ones are listed too: Explorar is kept even when hidden.
+struct ConsoleTitle {
+    std::string id, name;
+    bool visible;
+};
+static std::vector<ConsoleTitle> consoleTitles(int user) {
+    std::vector<ConsoleTitle> out;
     pthread_mutex_lock(&trophyLock); // SQLite is built single-threaded
     sqlite3 *db = openAppDb();
     sqlite3_stmt *s = 0;
     char q[256];
-    snprintf(q, sizeof(q), "SELECT titleId, titleName FROM tbl_appbrowse_%010d WHERE titleId LIKE 'NPXS%%' AND isVisible = 1", user);
+    snprintf(q, sizeof(q), "SELECT titleId, titleName, isVisible FROM tbl_appbrowse_%010d WHERE titleId LIKE 'NPXS%%'", user);
     if (!db || sqlite3_prepare_v2(db, q, -1, &s, 0) != SQLITE_OK) {
         sqlite3_finalize(s), s = 0;
         snprintf(q, sizeof(q), "SELECT titleId, titleName FROM tbl_appbrowse_%010d WHERE titleId LIKE 'NPXS%%'", user);
         if (!db || sqlite3_prepare_v2(db, q, -1, &s, 0) != SQLITE_OK) s = 0;
     }
-    while (s && sqlite3_step(s) == SQLITE_ROW) out.push_back({column(s, 0), column(s, 1)});
+    while (s && sqlite3_step(s) == SQLITE_ROW)
+        out.push_back({column(s, 0), column(s, 1), sqlite3_column_count(s) < 3 || sqlite3_column_int(s, 2) == 1});
     sqlite3_finalize(s);
     sqlite3_close(db);
     pthread_mutex_unlock(&trophyLock);
@@ -80,7 +85,8 @@ static int shownKind(const std::string &id, const std::string &name) {
     auto has = [&](const char *word) { return n.find(word) != std::string::npos; };
     if (has("remote")) return OWN_REMOTE_PLAY;
     if (has("galer") || has("gallery") || has("foto") || has("photo")) return OWN_GALLERY;
-    if (has("explor")) return OWN_EXPLORE;
+    // Explorar, as the console names it in each language (What's New and Novedades are the same app)
+    if (has("explor") || has("novedad") || has("descubr") || has("discover") || (has("what") && has("new"))) return OWN_EXPLORE;
     if (has("store") && !has("homebrew")) return OWN_STORE; // the PlayStation Store, not the Homebrew one
     if (has("plus") && (has("playstation") || has("ps"))) return OWN_PLUS;
     return OWN_HIDDEN;
@@ -104,7 +110,7 @@ static void consoleGames(int user, std::vector<ui::Game> &list) {
     std::set<std::string> have;
     for (auto &g : list) have.insert(g.id);
     for (auto &t : consoleTitles(user)) {
-        const std::string &id = t.first;
+        const std::string &id = t.id;
         if (id.size() != 9 || have.count(id)) continue;
         const std::string system = "/system/vsh/app/" + id + "/sce_sys";
         const std::string meta = access((system + "/param.sfo").c_str(), F_OK) == 0 ? system : "/system_data/priv/appmeta/" + id;
@@ -112,10 +118,10 @@ static void consoleGames(int user, std::vector<ui::Game> &list) {
         snprintf(key, sizeof(key), "TITLE_%02d", g_language); // the title in the system language, if it has one
         std::string name = g_language >= 0 ? sfoGet(meta + "/param.sfo", key) : "";
         if (name.empty()) name = sfoGet(meta + "/param.sfo", "TITLE");
-        if (name.empty()) name = t.second.empty() ? id : t.second;
+        if (name.empty()) name = t.name.empty() ? id : t.name;
         int kind = shownKind(id, name);
-        if (kind == OWN_HIDDEN) kind = shownKind(id, t.second);
-        if (kind == OWN_HIDDEN) continue;
+        if (kind == OWN_HIDDEN) kind = shownKind(id, t.name);
+        if (kind == OWN_HIDDEN || (!t.visible && kind != OWN_EXPLORE)) continue;
         uint32_t *icon = kind == OWN_REMOTE_PLAY ? embeddedIcon(REMOTE_PNG, sizeof(REMOTE_PNG))
                        : kind == OWN_GALLERY     ? embeddedIcon(PHOTOS_PNG, sizeof(PHOTOS_PNG))
                        : kind == OWN_EXPLORE     ? embeddedIcon(EXPLORE_PNG, sizeof(EXPLORE_PNG))
