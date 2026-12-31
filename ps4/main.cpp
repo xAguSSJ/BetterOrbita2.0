@@ -543,9 +543,13 @@ int main() {
                     else if (!target.empty() && !isFolder(target))
                         for (auto &g : all)
                             if (g.id == target) title = g, hasTitle = true;
-                    if (pick == REST) power(POWER_REST);
-                    else if (pick == OFF) power(POWER_OFF);
-                    else if (pick == RESTART) power(POWER_RESTART);
+                    if (pick == REST || pick == OFF || pick == RESTART) {
+                        // The PS button's daemon ends first: it keeps reading the pad while the console goes down, and
+                        // a shutdown with it still running may not be clean. The next start of the launcher brings it back.
+                        unlink(FLAG);
+                        sceKernelUsleep(300000);
+                        power(pick == REST ? POWER_REST : pick == OFF ? POWER_OFF : POWER_RESTART);
+                    }
                     else if (pick == PS4_HOME) {
                         // Without the flag the service behind the PS button ends, so the console's own menu stays;
                         // the next start of Prospery Launcher brings it back. Nothing is written to /system.
