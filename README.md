@@ -40,9 +40,8 @@ The games in the pictures do not exist: their covers are drawn by [a small progr
 - Three tabs: Games, Media and Homebrew. L1 and R1 change them, and **Options → Move to another tab** moves an app.
 - Of the console's own apps, the launcher shows PS5 Remote Play, the Media Gallery, Explorar, the PlayStation Store and PS Plus, taken from `app.db` by their names. The PlayStation Store and Explorar are pinned at the start of the home row, Store first, and Explorar is the one selected when the launcher starts. The Homebrew Store (`NPXS39041`) is an app like the others. They open, but Options has no **Delete** for them.
 - The top bar starts with GoldHEN's button, which opens GoldHEN's own page, then Settings and Power.
-- At start, the PS5's own background video, with its golden particles, plays once while the apps load. Then the launcher's own screen melts in from its last picture.
 - **Game Library**, the last tile of the home row: its games and apps in two tabs, Games and Apps, with a count and a sort (recent, A-Z, Z-A or size). The covers are square and the same size as the PS5's, and **Options** on a title opens a menu like the home screen's: patch menu, information, rename, another tab, delete.
-- **Settings → Customize**: the background (game pictures, one colour, or your own picture from `/data/orbita/wallpaper.png` or `.jpg`), its colour and brightness, the outline, the order, and the tab it opens with. With game pictures, the console's apps and a title with no picture of its own show the PS5's 7-minute background video on a loop, without the shade the pictures get.
+- **Settings → Customize**: the background (game pictures, one colour, or your own picture from `/data/orbita/wallpaper.png` or `.jpg`), its colour and brightness, the outline, the order, and the tab it opens with. With game pictures, the console's apps and a title with no picture of its own show the plain background.
 - Quiet music, made by the program itself. `/data/orbita/music.wav` replaces it, and **Settings → Music** turns it off.
 - The letters are the console's own font, read from the console. It is not in the package.
 
